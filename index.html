@@ -1,0 +1,1859 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+  JMc - 11-20-26 - Standalone single-file deployment architecture.
+  Refactored to enterprise light theme with authentic Zscaler vector branding and native DOM styling.
+-->
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Zscaler PCAP 3.0 (Traffic Capture for NDR) BOM & Storage Sizing Calculator</title>
+  
+  <!-- JMc - 11-20-26 - Tailwind CSS CDN injection configured for enterprise corporate palette -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            zscaler: {
+              50: '#f0f7ff',
+              100: '#e0effe',
+              200: '#b9dffe',
+              300: '#7cc4fd',
+              400: '#36a5fa',
+              500: '#0073e6',
+              600: '#005bb5',
+              700: '#004891',
+              800: '#003a73',
+              900: '#062d56',
+              950: '#041d38'
+            }
+          },
+          fontFamily: {
+            mono: ['JetBrains Mono', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- React 18 & ReactDOM 18 UMD CDN -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+
+  <!-- Babel Standalone CDN -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    /* JMc - 11-28-26 - Global responsive typography scale, range slider styling, and corporate clean scrollbars */
+    html {
+      font-size: 16.5px;
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      line-height: 1.5;
+    }
+    input[type=range] {
+      accent-color: #0073e6;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 3px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#f8fafc] text-slate-900 antialiased selection:bg-blue-600 selection:text-white custom-scroll">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useMemo } = React;
+
+    // JMc - 11-21-26 - Pure React SVG icon component (eliminates DOM-mutation reconciliation crashes from Lucide)
+    function Icon({ name, className = "w-4 h-4" }) {
+      switch (name) {
+        case 'check':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+          );
+        case 'copy':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+              <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+            </svg>
+          );
+        case 'download':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" x2="12" y1="15" y2="3"></line>
+            </svg>
+          );
+        case 'alert-circle':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" x2="12" y1="8" y2="12"></line>
+              <line x1="12" x2="12" y1="16" y2="16.01"></line>
+            </svg>
+          );
+        case 'check-circle':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+              <polyline points="22 4 12 14.01 9 11.01"></polyline>
+            </svg>
+          );
+        case 'shield':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            </svg>
+          );
+        case 'help-circle':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+              <line x1="12" x2="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+          );
+        case 'info':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" x2="12" y1="16" y2="12"></line>
+              <line x1="12" x2="12" y1="8" y2="12.01" y2="8"></line>
+            </svg>
+          );
+        case 'x':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          );
+        case 'book-open':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
+              <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
+            </svg>
+          );
+        case 'mail':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect width="20" height="16" x="2" y="4" rx="2"></rect>
+              <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+            </svg>
+          );
+        case 'layers':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+              <polyline points="2 17 12 22 22 17"></polyline>
+              <polyline points="2 12 12 17 22 12"></polyline>
+            </svg>
+          );
+        default:
+          return null;
+      }
+    }
+
+    // JMc - 11-23-26 - Field Discovery & Technical Parameter Reference Guides
+    const PARAMETER_GUIDES = {
+      seats: {
+        id: "seats",
+        label: "1. Licensed ZIA User Seats",
+        expected: "Total count of licensed Zscaler Internet Access (ZIA) user seats. The ZIA Traffic Capture for NDR SKU requires a mandatory 1:1 seat match with the active ZIA tenant.",
+        source: "ZIA Admin Portal (Administration > Company Profile > User Seats), Salesforce/CPQ contract, or official customer ZIA Order Form.",
+        impact: "Generates the baseline pooled capture quota: 4 GB/user/month (e.g. 5,000 seats = 20,000 GB/month included tenant pool)."
+      },
+      egress: {
+        id: "egress",
+        label: "2. Raw Daily Egress Volume (GB/day)",
+        expected: "Average uncompressed total daily outbound network traffic traversing the customer's proxy/firewall perimeter before policy filtering.",
+        source: "ZIA Web Insights (Analytics > Web Insights > Bandwidth tab), perimeter NGFW egress reports (Palo Alto Networks, Fortinet, Check Point), or NetFlow/IPFIX telemetry.",
+        impact: "Multiplied by 30 days to establish the gross raw wire volume before capture policy scoping and flow truncation."
+      },
+      scope: {
+        id: "scope",
+        label: "3. Traffic Selected for Capture (% of Total Network)",
+        expected: "The percentage of total network traffic the customer actually wants to record into PCAP files (e.g. critical servers, high-risk users, or specific subnets).",
+        source: "Customer Security/Network team. Standard benchmarks: 15% for critical servers/DMZs only, 50% for standard security policy (excludes trusted CDNs and cloud backups), 100% for full wire capture.",
+        impact: "Controls how much traffic gets sent to the recorder. Untargeted traffic is bypassed with zero storage cost."
+      },
+      truncation: {
+        id: "truncation",
+        label: "4. Large Stream Discount (64 MB Flow Ceiling)",
+        expected: "How much data is dropped because Zscaler automatically stops recording any single file or connection after 64 MB. This eliminates huge video streams, ISOs, and cloud backups while saving complete forensic headers.",
+        source: "Network reports or the standard enterprise 65% default baseline.",
+        impact: "Dramatically reduces data storage volume and prevents customers from overpaying for bulk file transfers."
+      },
+      retention: {
+        id: "retention",
+        label: "5. Storage Retention Window (Days)",
+        expected: "The number of days captured PCAPNG chunks reside in customer cloud object storage (AWS S3 or Azure Blob) before rotation or automated deletion.",
+        source: "Customer SOC incident response SLAs and NDR vendor ingestion buffer requirements (standard is 14 days, range 1-90 days).",
+        impact: "Multiplied by daily PCAPNG ingest to calculate hot storage footprint (GB/TB) and cloud infrastructure billing consumption."
+      },
+      ecosystem: {
+        id: "ecosystem",
+        label: "6. Ecosystem Destinations (Cloud & NDR)",
+        expected: "Customer's designated cloud storage bucket (AWS S3 with SSE-KMS/SSE-C or Azure Blob) and consuming NDR engine (Vectra AI, Corelight, Darktrace, Gigamon, etc.).",
+        source: "Enterprise Cloud Infrastructure & Security Operations teams.",
+        impact: "Governs IAM bucket write permissions, KMS encryption policies, and Layer 2 synthetic header framing in PCAPNG files."
+      }
+    };
+
+    // JMc - 11-20-26 - Immutable PCAP 3.0 architectural constants dictated by Zscaler Service Edge shared memory
+    const CONSTANTS = {
+      MAX_FLOW_DEPTH_MB: 64,        // Maximum captured data per TCP/UDP connection before closing tap
+      MAX_FILE_CHUNK_MB: 32,        // Maximum PCAPNG file chunk size flushed from shared memory
+      MAX_BUFFER_TIMEOUT_MIN: 5,    // Maximum idle timer in minutes before flushing incomplete chunk
+      MAX_FIFO_QUEUE_FILES: 3,      // Maximum in-memory FIFO buffer queue per tenant (0 local disk)
+      BASE_POOL_GB_PER_USER: 4,     // Monthly tenant-pooled capture quota in GB per licensed seat
+      BILLING_CYCLE_DAYS: 30        // Standard monthly billing cycle multiplier
+    };
+
+    // JMc - 11-22-26 - Numeric formatter utility
+    const formatNum = (num, decimals = 0) => {
+      if (num === undefined || num === null || isNaN(num)) return '0';
+      return Number(num).toLocaleString('en-US', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      });
+    };
+
+    // JMc - 11-24-26 - Contextual Parameter Help Popover Component
+    function HelpCard({ guide, onClose }) {
+      if (!guide) return null;
+      return (
+        <div className="bg-blue-50/90 border border-blue-200 rounded-lg p-3.5 space-y-2 text-sm text-slate-800 animate-fade-in shadow-2xs my-2">
+          <div className="flex items-center justify-between border-b border-blue-200/80 pb-1.5">
+            <div className="flex items-center space-x-1.5 text-blue-900 font-bold text-sm">
+              <Icon name="info" className="w-4 h-4 text-blue-700 shrink-0" />
+              <span>{guide.label} - Discovery Guidance</span>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="text-slate-400 hover:text-slate-700 p-0.5 rounded transition"
+              title="Close guidance"
+            >
+              <Icon name="x" className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="space-y-1.5 leading-relaxed">
+            <div>
+              <span className="font-semibold text-blue-950">What's Expected: </span>
+              <span className="text-slate-700">{guide.expected}</span>
+            </div>
+            <div>
+              <span className="font-semibold text-blue-950">Where to Get Data: </span>
+              <span className="text-slate-800 font-mono text-sm bg-white px-2 py-0.5 rounded border border-blue-200 inline-block mt-0.5">{guide.source}</span>
+            </div>
+            <div>
+              <span className="font-semibold text-blue-950">Architectural Impact: </span>
+              <span className="text-slate-700">{guide.impact}</span>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // JMc - 12-01-26 - Comprehensive Field Discovery & Help Manual Modal
+    function HelpModal({ isOpen, onClose, initialTab = 'purpose' }) {
+      if (!isOpen) return null;
+      const [activeTab, setActiveTab] = React.useState(initialTab);
+
+      return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fade-in">
+          <div className="bg-white rounded-xl shadow-2xl border border-slate-200 max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+            {/* Modal Header */}
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <div className="flex items-center space-x-2.5 text-slate-900">
+                <Icon name="book-open" className="w-4 h-4 text-blue-600" />
+                <h3 className="text-base font-bold tracking-tight">PCAP 3.0 Calculator - User Guide & Architecture Manual</h3>
+              </div>
+              <button
+                onClick={onClose}
+                className="text-slate-400 hover:text-slate-700 p-1 rounded transition"
+                title="Close manual"
+              >
+                <Icon name="x" className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Navigation Tabs */}
+            <div className="flex border-b border-slate-200 bg-slate-100/70 px-5 pt-2 space-x-2 text-sm font-medium">
+              <button
+                onClick={() => setActiveTab('purpose')}
+                className={`pb-2.5 px-3 border-b-2 transition flex items-center space-x-1.5 ${
+                  activeTab === 'purpose'
+                    ? 'border-blue-600 text-blue-700 font-bold bg-white rounded-t-md border-t border-x border-b-transparent shadow-2xs'
+                    : 'border-transparent text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Icon name="shield" className="w-3.5 h-3.5" />
+                <span>Purpose of the Calculator</span>
+              </button>
+              <button
+                onClick={() => setActiveTab('method')}
+                className={`pb-2.5 px-3 border-b-2 transition flex items-center space-x-1.5 ${
+                  activeTab === 'method'
+                    ? 'border-blue-600 text-blue-700 font-bold bg-white rounded-t-md border-t border-x border-b-transparent shadow-2xs'
+                    : 'border-transparent text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Icon name="layers" className="w-3.5 h-3.5" />
+                <span>The Method Behind the Madness</span>
+              </button>
+              <button
+                onClick={() => setActiveTab('howto')}
+                className={`pb-2.5 px-3 border-b-2 transition flex items-center space-x-1.5 ${
+                  activeTab === 'howto'
+                    ? 'border-blue-600 text-blue-700 font-bold bg-white rounded-t-md border-t border-x border-b-transparent shadow-2xs'
+                    : 'border-transparent text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Icon name="info" className="w-3.5 h-3.5" />
+                <span>How to Use (Step-by-Step)</span>
+              </button>
+              <button
+                onClick={() => setActiveTab('telemetry')}
+                className={`pb-2.5 px-3 border-b-2 transition flex items-center space-x-1.5 ${
+                  activeTab === 'telemetry'
+                    ? 'border-blue-600 text-blue-700 font-bold bg-white rounded-t-md border-t border-x border-b-transparent shadow-2xs'
+                    : 'border-transparent text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Icon name="help-circle" className="w-3.5 h-3.5" />
+                <span>Discovery Field Guide</span>
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-6 overflow-y-auto space-y-5 custom-scroll text-sm text-slate-700 leading-relaxed">
+              
+              {/* TAB 1: PURPOSE */}
+              {activeTab === 'purpose' && (
+                <div className="space-y-4">
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 space-y-2">
+                    <h4 className="font-bold text-blue-900 text-base">Why This Calculator Exists</h4>
+                    <p className="text-slate-700 leading-relaxed">
+                      Zscaler PCAP 3.0 (Traffic Capture for NDR) introduces enterprise-wide packet capture across ZIA Service Edges. While simple in concept, quoting and deploying traffic capture creates two massive challenges for Solution Architects and Sales Engineers:
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    <div className="border border-slate-200 rounded-lg p-4 bg-slate-50/60 space-y-2">
+                      <div className="flex items-center space-x-2 text-slate-900 font-bold">
+                        <Icon name="check-circle" className="w-4 h-4 text-emerald-600" />
+                        <span>1. Day-0 Deal Desk & CPQ Precision</span>
+                      </div>
+                      <p className="text-slate-600">
+                        Every licensed user under the core Advanced NDR SKU (<code className="font-mono text-blue-700 bg-blue-50 px-1 py-0.5 rounded border border-blue-200">ZIA_TRAFFIC_CAPTURE_ADVANCE</code>) includes a <strong>4 GB/user/month</strong> tenant pool. Without modeling policy scope and flow truncation, sales teams blindly guess whether a deal fits in the base pool or requires the add-on extra capacity SKU (<code className="font-mono text-amber-700 bg-amber-50 px-1 py-0.5 rounded border border-amber-200">ZIA-TRAFFIC-CAP-EXTRAGB-PRE</code>).
+                      </p>
+                    </div>
+
+                    <div className="border border-slate-200 rounded-lg p-4 bg-slate-50/60 space-y-2">
+                      <div className="flex items-center space-x-2 text-slate-900 font-bold">
+                        <Icon name="shield" className="w-4 h-4 text-blue-600" />
+                        <span>2. Customer Cloud Storage Sizing</span>
+                      </div>
+                      <p className="text-slate-600">
+                        Zscaler Service Edges stream PCAPNG chunks directly to the customer's AWS S3 or Azure Blob storage. Customer cloud architects must know their exact daily ingestion volume (GB/day), monthly hot storage footprint (TB), and retention rotation costs before signing the contract.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="border-l-4 border-blue-600 bg-slate-50 p-3.5 rounded-r-lg space-y-1 text-slate-700">
+                    <strong className="text-slate-900 font-semibold">The Core Value:</strong>
+                    <p>
+                      This calculator eliminates guessing by converting 5 fundamental customer discovery metrics into an exact, defensible Bill of Materials (BOM) and cloud storage sizing specification in under 30 seconds.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 2: METHODOLOGY */}
+              {activeTab === 'method' && (
+                <div className="space-y-4">
+                  <div className="space-y-1">
+                    <h4 className="font-bold text-slate-900 text-base">The Method Behind the Madness</h4>
+                    <p className="text-slate-600">
+                      Standard firewall throughput numbers drastically overestimate PCAP storage because they ignore how Zscaler Service Edges capture and buffer network traffic in shared memory:
+                    </p>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div className="border border-slate-200 rounded-lg p-3.5 bg-slate-50/60 space-y-1.5">
+                      <h5 className="font-bold text-blue-900 text-sm">1. 64 MB Flow Depth Clamp (Elephant Flow Elimination)</h5>
+                      <p className="text-slate-700 leading-relaxed">
+                        For any individual TCP or UDP flow, the Service Edge capture tap closes automatically after <strong>64 MB</strong> of data. This preserves 100% of the forensic threat detection context (TLS handshakes, certificate chains, HTTP headers, DNS lookups, and early payload behavioral indicators) while completely dropping trailing multi-gigabyte streams (video conferences, OS ISO downloads, routine file backups) that would otherwise flood NDR storage without adding security value.
+                      </p>
+                    </div>
+
+                    <div className="border border-slate-200 rounded-lg p-3.5 bg-slate-50/60 space-y-1.5">
+                      <h5 className="font-bold text-blue-900 text-sm">2. Zero Local Disk & In-Memory FIFO Chunking</h5>
+                      <p className="text-slate-700 leading-relaxed">
+                        Public and Private Service Edges run diskless. PCAPNG files are assembled directly in shared memory. Files are capped at <strong>32 MB</strong> per chunk and automatically flushed after <strong>5 minutes</strong> of idle inactivity. The edge maintains an in-memory queue of up to 3 chunks per tenant before streaming via HTTPS multipart upload to customer cloud storage.
+                      </p>
+                    </div>
+
+                    <div className="border border-slate-200 rounded-lg p-3.5 bg-slate-50/60 space-y-1.5">
+                      <h5 className="font-bold text-blue-900 text-sm">3. Memory vs. Cloud Object Storage Reality</h5>
+                      <p className="text-slate-700 leading-relaxed">
+                        Local OS filesystem block allocation (e.g. 4 KB cluster slack) doesn't apply to cloud object storage. AWS S3 and Azure Blob bill strictly on raw payload bytes and PUT API requests. The binary PCAPNG file header overhead is only ~300 bytes per 32 MB chunk (roughly <strong>0.0009%</strong> overhead), making memory sizing directly equal to cloud storage footprint.
+                      </p>
+                    </div>
+
+                    <div className="border border-slate-200 rounded-lg p-3.5 bg-slate-50/60 space-y-1.5">
+                      <h5 className="font-bold text-blue-900 text-sm">4. Tenant-Wide Pooled Quota Standard</h5>
+                      <p className="text-slate-700 leading-relaxed">
+                        The 4 GB/user/month quota is pooled at the tenant organization level (e.g., 5,000 users = 20,000 GB/month pool). High-bandwidth engineering workstations and lightweight mobile users balance each other out across the enterprise.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 3: HOW TO USE */}
+              {activeTab === 'howto' && (
+                <div className="space-y-4">
+                  <div className="space-y-1">
+                    <h4 className="font-bold text-slate-900 text-base">How to Use the Calculator in the Field</h4>
+                    <p className="text-slate-600">
+                      Follow these six steps during customer discovery to build an accurate BOM and storage estimate:
+                    </p>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div className="flex space-x-3 items-start border border-slate-200 rounded-lg p-3 bg-slate-50/50">
+                      <span className="w-6 h-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">1</span>
+                      <div>
+                        <strong className="text-slate-900 font-semibold">Enter Licensed ZIA User Seats:</strong>
+                        <p className="text-slate-600 mt-0.5">Enter the customer's total ZIA user count from their CPQ order form or ZIA Admin Portal. The NDR capture SKU requires a mandatory 1:1 seat match.</p>
+                      </div>
+                    </div>
+
+                    <div className="flex space-x-3 items-start border border-slate-200 rounded-lg p-3 bg-slate-50/50">
+                      <span className="w-6 h-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">2</span>
+                      <div>
+                        <strong className="text-slate-900 font-semibold">Input Daily Raw Egress (GB/day):</strong>
+                        <p className="text-slate-600 mt-0.5">Collect the customer's outbound traffic volume from ZIA Web Insights (Bandwidth tab) or perimeter firewall egress reports.</p>
+                      </div>
+                    </div>
+
+                    <div className="flex space-x-3 items-start border border-slate-200 rounded-lg p-3 bg-slate-50/50">
+                      <span className="w-6 h-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">3</span>
+                      <div>
+                        <strong className="text-slate-900 font-semibold">Set Control Capture Policy Scope (%):</strong>
+                        <p className="text-slate-600 mt-0.5">Determine what percentage of wire traffic is targeted for NDR capture. Presets: 15% (Crown Jewel Subnets), 50% (Targeted NDR Policy), 100% (Full Wire).</p>
+                      </div>
+                    </div>
+
+                    <div className="flex space-x-3 items-start border border-slate-200 rounded-lg p-3 bg-slate-50/50">
+                      <span className="w-6 h-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">4</span>
+                      <div>
+                        <strong className="text-slate-900 font-semibold">Adjust 64 MB Flow Truncation Discount (%):</strong>
+                        <p className="text-slate-600 mt-0.5">Use the default 65% Pareto baseline or adjust for transaction-heavy (20%) vs backup/ISO-heavy (80%) environments.</p>
+                      </div>
+                    </div>
+
+                    <div className="flex space-x-3 items-start border border-slate-200 rounded-lg p-3 bg-slate-50/50">
+                      <span className="w-6 h-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">5</span>
+                      <div>
+                        <strong className="text-slate-900 font-semibold">Select Storage Retention & Cloud Target:</strong>
+                        <p className="text-slate-600 mt-0.5">Choose the customer's cloud bucket destination (AWS S3 or Azure Blob) and retention window (typically 14 days) to calculate hot bucket footprint.</p>
+                      </div>
+                    </div>
+
+                    <div className="flex space-x-3 items-start border border-slate-200 rounded-lg p-3 bg-slate-50/50">
+                      <span className="w-6 h-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">6</span>
+                      <div>
+                        <strong className="text-slate-900 font-semibold">Review BOM Table & Export:</strong>
+                        <p className="text-slate-600 mt-0.5">Check Panel C for the official SKU quantities. Click <strong>Copy Brief</strong> for a dual-format clipboard payload. When pasted into rich-text applications (Google Docs, Microsoft Word, Outlook, Salesforce Rich Text, Confluence), it automatically renders a styled HTML document with full tables and blue headers; when pasted into Notepad or terminal, it defaults to clean plain text. Click <strong>Export CSV</strong> for spreadsheets.</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 4: FIELD TELEMETRY */}
+              {activeTab === 'telemetry' && (
+                <div className="space-y-3">
+                  <div className="space-y-1">
+                    <h4 className="font-bold text-slate-900 text-base">Customer Discovery & Telemetry Data Sources</h4>
+                    <p className="text-slate-600">
+                      Extract parameters from customer telemetry systems according to the authoritative sources below:
+                    </p>
+                  </div>
+
+                  <div className="space-y-3 pt-1">
+                    {Object.values(PARAMETER_GUIDES).map((item) => (
+                      <div key={item.id} className="border border-slate-200 rounded-lg p-3.5 bg-slate-50/50 space-y-1.5">
+                        <h5 className="font-bold text-xs text-blue-900">{item.label}</h5>
+                        <div className="text-slate-700"><strong className="text-slate-900">What's Expected:</strong> {item.expected}</div>
+                        <div className="text-slate-700"><strong className="text-slate-900">Telemetry Source:</strong> <span className="font-mono text-sm bg-white px-1.5 py-0.5 rounded border border-slate-200">{item.source}</span></div>
+                        <div className="text-slate-700"><strong className="text-slate-900">Quota & Sizing Impact:</strong> {item.impact}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-end">
+              <button
+                onClick={onClose}
+                className="px-3.5 py-1.5 bg-[#0073e6] hover:bg-[#005bb5] text-white text-sm font-semibold rounded-md transition shadow-xs"
+              >
+                Close Manual
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // JMc - 12-03-26 - About Application Modal (Direct Gmail Webmail & Mailto Integration)
+    function AboutModal({ isOpen, onClose }) {
+      const [copied, setCopied] = React.useState(false);
+      if (!isOpen) return null;
+
+      const handleCopyEmail = () => {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText('jmccabe@zscaler.com');
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        }
+      };
+
+      const openGmailWeb = () => {
+        window.open('https://mail.google.com/mail/?view=cm&fs=1&to=jmccabe@zscaler.com&su=PCAP%203.0%20Calc.%20Question', '_blank');
+      };
+
+      return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fade-in">
+          <div className="bg-white rounded-xl shadow-2xl border border-slate-200 max-w-lg w-full overflow-hidden">
+            {/* Modal Header */}
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <div className="flex items-center space-x-2 text-slate-900">
+                <Icon name="info" className="w-4 h-4 text-blue-600" />
+                <h3 className="text-base font-bold tracking-tight">About PCAP 3.0 Sizing Calculator</h3>
+              </div>
+              <button
+                onClick={onClose}
+                className="text-slate-400 hover:text-slate-700 p-1 rounded transition"
+                title="Close modal"
+              >
+                <Icon name="x" className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-5 space-y-4 text-sm text-slate-700 leading-relaxed">
+              <div className="border border-blue-100 bg-blue-50/60 rounded-lg p-3.5 space-y-1">
+                <div className="text-sm font-bold text-slate-900">Created by: James McCabe</div>
+                <div className="text-sm text-slate-700 font-medium">Federal Solutions Architect</div>
+                <div className="text-sm text-slate-600">Zscaler Government Solutions</div>
+              </div>
+
+              <div className="space-y-2.5">
+                <h4 className="font-bold text-slate-900 text-sm">Support, Questions & Feedback</h4>
+                <p className="text-slate-600">
+                  If you have questions, feedback, or need help with this calculator, reach out directly:
+                </p>
+                <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500 font-mono text-sm">Email:</span>
+                    <button
+                      type="button"
+                      onClick={openGmailWeb}
+                      className="font-mono font-bold text-blue-600 hover:underline text-sm"
+                      title="Click to compose in Gmail"
+                    >
+                      jmccabe@zscaler.com
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between border-t border-slate-200 pt-1.5">
+                    <span className="text-slate-500 font-mono text-sm">Subject:</span>
+                    <span className="font-mono text-slate-800 bg-white px-2 py-0.5 rounded border border-slate-200 text-xs font-semibold">
+                      PCAP 3.0 Calc. Question
+                    </span>
+                  </div>
+                </div>
+
+                {/* Email Action Buttons */}
+                <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={openGmailWeb}
+                    className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-[#0073e6] hover:bg-[#005bb5] text-white font-semibold rounded-lg text-sm transition shadow-xs"
+                    title="Open and compose in Google Corporate Webmail"
+                  >
+                    <Icon name="mail" className="w-4 h-4" />
+                    <span>Open in Gmail Web</span>
+                  </button>
+
+                  <a
+                    href="mailto:jmccabe@zscaler.com?subject=PCAP%203.0%20Calc.%20Question"
+                    className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg text-sm border border-slate-300 transition"
+                    title="Open default desktop mail application"
+                  >
+                    <span>Default Mail App</span>
+                  </a>
+
+                  <button
+                    type="button"
+                    onClick={handleCopyEmail}
+                    className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg text-sm border border-slate-300 transition"
+                    title="Copy email address to clipboard"
+                  >
+                    <Icon name="clipboard" className="w-4 h-4" />
+                    <span>{copied ? 'Copied!' : 'Copy Email'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="border-t border-slate-200 pt-3 text-sm text-slate-500 space-y-1">
+                <div><strong>Engine Architecture:</strong> Standalone single-file HTML5 app (React 18 / Tailwind CSS).</div>
+                <div><strong>Security & Privacy:</strong> 100% Client-Side. Zero telemetry collection, zero external API calls, zero persistent cookies or customer data retention.</div>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex justify-end">
+              <button
+                onClick={onClose}
+                className="px-3.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-sm font-semibold rounded-md transition"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function App() {
+      // JMc - 11-20-26 - Reactive discovery input state variables
+      const [userCount, setUserCount] = useState(5000);
+      const [dailyEgressGb, setDailyEgressGb] = useState(2000);
+      const [policyScopePct, setPolicyScopePct] = useState(50);
+      const [truncationDiscountPct, setTruncationDiscountPct] = useState(65);
+      const [retentionDays, setRetentionDays] = useState(14);
+      const [cloudStorageDest, setCloudStorageDest] = useState('AWS S3 with SSE-KMS / SSE-C');
+      const [ndrPlatform, setNdrPlatform] = useState('Vectra AI');
+      const [activeHelp, setActiveHelp] = useState(null);
+      const [showHelpModal, setShowHelpModal] = useState(false);
+      const [showAboutModal, setShowAboutModal] = useState(false);
+      const [copyStatus, setCopyStatus] = useState(false);
+      const [toastMsg, setToastMsg] = useState(null);
+
+      const showToast = (msg) => {
+        setToastMsg(msg);
+        setTimeout(() => setToastMsg(null), 3000);
+      };
+
+      // JMc - 11-22-26 - Deterministic sizing engine math pipeline
+      const calcs = useMemo(() => {
+        const safeUsers = Math.max(1, Number(userCount) || 1);
+        const safeDailyEgress = Math.max(0, Number(dailyEgressGb) || 0);
+        const safePolicyPct = Math.min(100, Math.max(1, Number(policyScopePct) || 1));
+        const safeTruncPct = Math.min(90, Math.max(0, Number(truncationDiscountPct) || 0));
+        const safeRetention = Math.min(90, Math.max(1, Number(retentionDays) || 1));
+
+        const basePoolGb = safeUsers * CONSTANTS.BASE_POOL_GB_PER_USER;
+        const monthlyRawGb = safeDailyEgress * CONSTANTS.BILLING_CYCLE_DAYS;
+        const scopedWireGb = monthlyRawGb * (safePolicyPct / 100);
+        const droppedElephantGb = scopedWireGb * (safeTruncPct / 100);
+        const actualPcapGb = scopedWireGb - droppedElephantGb;
+        const dailyPcapGb = actualPcapGb / CONSTANTS.BILLING_CYCLE_DAYS;
+        const estimatedMonthlyFiles = Math.ceil((actualPcapGb * 1024) / CONSTANTS.MAX_FILE_CHUNK_MB);
+        const poolUtilizationPct = basePoolGb > 0 ? (actualPcapGb / basePoolGb) * 100 : 0;
+        const overageGb = Math.max(0, Math.ceil(actualPcapGb - basePoolGb));
+        const hotStorageGb = dailyPcapGb * safeRetention;
+        const hotStorageTb = hotStorageGb / 1024;
+
+        const effectiveMultiplier = monthlyRawGb * (1 - safeTruncPct / 100);
+        const targetZeroOverageScopePct = effectiveMultiplier > 0 
+          ? Math.min(100, Math.max(1, Math.round((basePoolGb / effectiveMultiplier) * 100)))
+          : 100;
+
+        return {
+          safeUsers,
+          safeDailyEgress,
+          safePolicyPct,
+          safeTruncPct,
+          safeRetention,
+          basePoolGb,
+          monthlyRawGb,
+          scopedWireGb,
+          droppedElephantGb,
+          actualPcapGb,
+          dailyPcapGb,
+          estimatedMonthlyFiles,
+          poolUtilizationPct,
+          overageGb,
+          hotStorageGb,
+          hotStorageTb,
+          targetZeroOverageScopePct
+        };
+      }, [userCount, dailyEgressGb, policyScopePct, truncationDiscountPct, retentionDays]);
+
+      // JMc - 11-26-26 - Dual-format clipboard generator (Rich HTML for Outlook/Gmail/Word + clean resilient plain-text without brittle ASCII borders)
+      const handleCopyClipboard = () => {
+        const plainTextSummary = `ZSCALER PCAP 3.0 (TRAFFIC CAPTURE FOR NDR) - SIZING & BOM SPECIFICATION
+Date: ${new Date().toISOString().slice(0, 10)}
+Target NDR Platform:  ${ndrPlatform}
+Cloud Storage Target: ${cloudStorageDest}
+
+1. CUSTOMER DISCOVERY PARAMETERS
+• Licensed ZIA Seats:           ${formatNum(calcs.safeUsers)} seats
+• Daily Raw Egress Volume:      ${formatNum(calcs.safeDailyEgress, 1)} GB/day (${formatNum(calcs.monthlyRawGb, 0)} GB/month)
+• Control Policy Capture Scope: ${calcs.safePolicyPct}% of raw wire
+• 64 MB Flow Truncation Factor: ${calcs.safeTruncPct}% reduction (elephant flows >64 MB dropped)
+• Cloud Storage Retention:      ${calcs.safeRetention} Days
+
+2. SIZING & INGESTION TELEMETRY
+• Included Tenant Base Pool:    ${formatNum(calcs.basePoolGb)} GB/month (4 GB/user/month)
+• Policy-Scoped Wire:           ${formatNum(calcs.scopedWireGb, 1)} GB/month
+• 64 MB Flow Truncated Bytes:   ${formatNum(calcs.droppedElephantGb, 1)} GB/month
+• Net Clamped PCAPNG Ingest:    ${formatNum(calcs.actualPcapGb, 1)} GB/month (${formatNum(calcs.dailyPcapGb, 2)} GB/day)
+• Base Pool Utilization:        ${calcs.poolUtilizationPct.toFixed(1)}%
+• Required Add-On Capacity:     ${formatNum(calcs.overageGb)} GB/month
+• Cloud Storage Footprint:      ${formatNum(calcs.hotStorageGb, 1)} GB (${calcs.hotStorageTb.toFixed(2)} TB)
+• Monthly Flushed 32MB Chunks:  ~${formatNum(calcs.estimatedMonthlyFiles)} files
+
+3. BILL OF MATERIALS (BOM)
+[SKU 1] ZIA_TRAFFIC_CAPTURE_ADVANCE
+• Product:       ZIA Traffic Capture for NDR (PCAP 3.0)
+• Quantity:      ${formatNum(calcs.safeUsers)}
+• Basis:         Annual Per-User (1:1 ZIA Seat Match)
+• Justification: Included ${formatNum(calcs.basePoolGb)} GB/month tenant pool (4 GB/user/month)
+
+[SKU 2] ZIA-TRAFFIC-CAP-EXTRAGB-PRE
+• Product:       ZIA Traffic Capture Extra Capacity Add-On
+• Quantity:      ${formatNum(calcs.overageGb)}
+• Basis:         Monthly Pooled GB Add-On
+• Justification: ${calcs.overageGb > 0 ? `+${formatNum(calcs.overageGb)} GB/month required beyond tenant base pool` : '0 GB required (fits inside tenant base pool)'}
+
+4. ARCHITECTURAL CAVEATS
+• Ingress Tap: Sits pre-policy and pre-SSL decryption; delivers raw wire TLS payload.
+• Packet Layer: Layer 3 IP capture with synthesized Layer 2 Ethernet headers in PCAPNG files.
+• Edge Buffering: 0 local disk storage; maximum in-memory FIFO queue is 3 chunks (32 MB each) before direct streaming to customer ${cloudStorageDest}.`;
+
+        const htmlSummary = `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f172a; max-width: 800px; line-height: 1.5; font-size: 13px;">
+  <h2 style="color: #0073e6; margin-bottom: 4px; font-size: 16px; border-bottom: 2px solid #0073e6; padding-bottom: 6px;">
+    Zscaler PCAP 3.0 (Traffic Capture for NDR) - Sizing & BOM Specification
+  </h2>
+  <p style="color: #64748b; font-size: 12px; margin: 4px 0 12px 0;">
+    <strong>Date:</strong> ${new Date().toISOString().slice(0, 10)} &nbsp;|&nbsp; 
+    <strong>Target NDR:</strong> ${ndrPlatform} &nbsp;|&nbsp; 
+    <strong>Cloud Target:</strong> ${cloudStorageDest}
+  </p>
+
+  <h3 style="color: #0f172a; font-size: 14px; margin: 12px 0 6px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px;">1. Customer Inputs (Left Panel)</h3>
+  <ul style="margin: 4px 0 12px 0; padding-left: 18px; color: #334155;">
+    <li><strong>Licensed ZIA Seats:</strong> ${formatNum(calcs.safeUsers)} seats</li>
+    <li><strong>Daily Raw Egress Volume:</strong> ${formatNum(calcs.safeDailyEgress, 1)} GB/day (${formatNum(calcs.monthlyRawGb, 0)} GB/month)</li>
+    <li><strong>Control Policy Capture Scope:</strong> ${calcs.safePolicyPct}% of raw wire</li>
+    <li><strong>64 MB Flow Truncation Factor:</strong> ${calcs.safeTruncPct}% reduction (elephant flows >64 MB dropped)</li>
+    <li><strong>Cloud Storage Retention:</strong> ${calcs.safeRetention} Days</li>
+  </ul>
+
+  <h3 style="color: #0f172a; font-size: 14px; margin: 12px 0 6px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px;">2. Sizing & Ingestion Telemetry</h3>
+  <ul style="margin: 4px 0 12px 0; padding-left: 18px; color: #334155;">
+    <li><strong>Included Tenant Base Pool:</strong> ${formatNum(calcs.basePoolGb)} GB/month (4 GB/user/month)</li>
+    <li><strong>Policy-Scoped Wire:</strong> ${formatNum(calcs.scopedWireGb, 1)} GB/month</li>
+    <li><strong>64 MB Flow Truncated Bytes:</strong> ${formatNum(calcs.droppedElephantGb, 1)} GB/month</li>
+    <li><strong>Net Clamped PCAPNG Ingest:</strong> ${formatNum(calcs.actualPcapGb, 1)} GB/month (${formatNum(calcs.dailyPcapGb, 2)} GB/day)</li>
+    <li><strong>Base Pool Utilization:</strong> ${calcs.poolUtilizationPct.toFixed(1)}%</li>
+    <li><strong>Required Add-On Capacity:</strong> ${formatNum(calcs.overageGb)} GB/month</li>
+    <li><strong>Cloud Storage Footprint:</strong> ${formatNum(calcs.hotStorageGb, 1)} GB (${calcs.hotStorageTb.toFixed(2)} TB)</li>
+    <li><strong>Monthly Flushed 32MB Chunks:</strong> ~${formatNum(calcs.estimatedMonthlyFiles)} files</li>
+  </ul>
+
+  <h3 style="color: #0f172a; font-size: 14px; margin: 12px 0 6px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px;">3. Official Bill of Materials (BOM)</h3>
+  <table style="width: 100%; border-collapse: collapse; font-size: 12px; margin: 8px 0 12px 0; text-align: left;">
+    <thead>
+      <tr style="background-color: #f1f5f9; border-bottom: 2px solid #cbd5e1;">
+        <th style="padding: 6px 8px; border: 1px solid #e2e8f0;">SKU Part Number</th>
+        <th style="padding: 6px 8px; border: 1px solid #e2e8f0;">Product Description</th>
+        <th style="padding: 6px 8px; border: 1px solid #e2e8f0; text-align: right;">Quantity</th>
+        <th style="padding: 6px 8px; border: 1px solid #e2e8f0;">Licensing Basis</th>
+        <th style="padding: 6px 8px; border: 1px solid #e2e8f0;">Order Justification</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="border-bottom: 1px solid #e2e8f0;">
+        <td style="padding: 6px 8px; border: 1px solid #e2e8f0; font-family: monospace; font-weight: bold; color: #005bb5;">ZIA_TRAFFIC_CAPTURE_ADVANCE</td>
+        <td style="padding: 6px 8px; border: 1px solid #e2e8f0;">ZIA Traffic Capture for NDR (PCAP 3.0)</td>
+        <td style="padding: 6px 8px; border: 1px solid #e2e8f0; text-align: right; font-weight: bold;">${formatNum(calcs.safeUsers)}</td>
+        <td style="padding: 6px 8px; border: 1px solid #e2e8f0;">Annual Per-User (1:1 ZIA Match)</td>
+        <td style="padding: 6px 8px; border: 1px solid #e2e8f0;">Included ${formatNum(calcs.basePoolGb)} GB/mo pool (${CONSTANTS.BASE_POOL_GB_PER_USER} GB/seat)</td>
+      </tr>
+      <tr style="border-bottom: 1px solid #e2e8f0; background-color: #f8fafc;">
+        <td style="padding: 6px 8px; border: 1px solid #e2e8f0; font-family: monospace; font-weight: bold; color: #005bb5;">ZIA-TRAFFIC-CAP-EXTRAGB-PRE</td>
+        <td style="padding: 6px 8px; border: 1px solid #e2e8f0;">ZIA Traffic Capture Extra Capacity Add-On</td>
+        <td style="padding: 6px 8px; border: 1px solid #e2e8f0; text-align: right; font-weight: bold; color: ${calcs.overageGb > 0 ? '#b45309' : '#64748b'};">${formatNum(calcs.overageGb)}</td>
+        <td style="padding: 6px 8px; border: 1px solid #e2e8f0;">Monthly Pooled GB Add-On</td>
+        <td style="padding: 6px 8px; border: 1px solid #e2e8f0;">${calcs.overageGb > 0 ? `+${formatNum(calcs.overageGb)} GB/mo required beyond base pool` : '0 GB required - Fits inside tenant base pool'}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3 style="color: #0f172a; font-size: 14px; margin: 12px 0 6px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px;">4. Mandatory Architectural Caveats</h3>
+  <ul style="margin: 4px 0 0 0; padding-left: 18px; color: #334155; font-size: 12px;">
+    <li><strong>Pre-Policy / Pre-SSL Decryption:</strong> Capture occurs at ingress before SSL decryption, delivering raw wire TLS payload.</li>
+    <li><strong>Layer 3 IP with Synthetic L2:</strong> Ingestion taps Layer 3 IP; synthetic Layer 2 Ethernet headers are assembled in PCAPNG.</li>
+    <li><strong>Zero Local Disk Storage:</strong> Edge buffers up to 3 shared-memory FIFO chunks (32 MB each) before direct streaming to customer cloud bucket.</li>
+  </ul>
+</div>`;
+
+        if (navigator.clipboard && window.ClipboardItem) {
+          const blobText = new Blob([plainTextSummary], { type: 'text/plain' });
+          const blobHtml = new Blob([htmlSummary], { type: 'text/html' });
+          const item = new ClipboardItem({
+            'text/plain': blobText,
+            'text/html': blobHtml
+          });
+
+          navigator.clipboard.write([item])
+            .then(() => {
+              setCopyStatus(true);
+              showToast("BOM & Scoping Brief copied to clipboard.");
+              setTimeout(() => setCopyStatus(false), 2500);
+            })
+            .catch(() => {
+              if (navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(plainTextSummary)
+                  .then(() => {
+                    setCopyStatus(true);
+                    showToast("BOM & Scoping Brief copied to clipboard.");
+                    setTimeout(() => setCopyStatus(false), 2500);
+                  })
+                  .catch(() => fallbackCopy(plainTextSummary));
+              } else {
+                fallbackCopy(plainTextSummary);
+              }
+            });
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(plainTextSummary)
+            .then(() => {
+              setCopyStatus(true);
+              showToast("BOM & Scoping Brief copied to clipboard.");
+              setTimeout(() => setCopyStatus(false), 2500);
+            })
+            .catch(() => fallbackCopy(plainTextSummary));
+        } else {
+          fallbackCopy(plainTextSummary);
+        }
+      };
+
+      const fallbackCopy = (text) => {
+        const textarea = document.createElement("textarea");
+        textarea.value = text;
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+          document.execCommand('copy');
+          setCopyStatus(true);
+          showToast("BOM & Scoping Brief copied to clipboard.");
+          setTimeout(() => setCopyStatus(false), 2500);
+        } catch (err) {
+          alert("Please select and copy text manually.");
+        }
+        document.body.removeChild(textarea);
+      };
+
+      // JMc - 11-27-26 - CSV Export handler
+      const handleExportCsv = () => {
+        const rows = [
+          ["SKU Part Number", "Product Name", "Quantity", "Licensing Basis", "Order Justification"],
+          [
+            "ZIA_TRAFFIC_CAPTURE_ADVANCE",
+            "ZIA Traffic Capture for NDR (PCAP 3.0)",
+            calcs.safeUsers,
+            "Annual Per-User (1:1 ZIA Seat Match)",
+            `Included ${calcs.basePoolGb} GB/month tenant pool (${CONSTANTS.BASE_POOL_GB_PER_USER} GB/seat)`
+          ],
+          [
+            "ZIA-TRAFFIC-CAP-EXTRAGB-PRE",
+            "ZIA Traffic Capture Extra Capacity Add-On",
+            calcs.overageGb,
+            "Monthly Pooled GB Add-On",
+            calcs.overageGb > 0 ? `+${calcs.overageGb} GB/month required beyond tenant base pool` : "0 GB required - Included in base pool"
+          ],
+          [],
+          ["ARCHITECTURAL SIZING METADATA"],
+          ["Consuming NDR Platform", ndrPlatform],
+          ["Cloud Storage Destination", cloudStorageDest],
+          ["Monthly Raw Egress (GB)", calcs.monthlyRawGb],
+          ["Policy-Scoped Wire (GB)", calcs.scopedWireGb],
+          ["64MB Truncated Bytes (GB)", calcs.droppedElephantGb],
+          ["Clamped PCAPNG Ingest (GB/month)", calcs.actualPcapGb],
+          ["Daily PCAPNG Ingest (GB/day)", calcs.dailyPcapGb.toFixed(2)],
+          ["Estimated Monthly 32MB PCAPNG Chunks", calcs.estimatedMonthlyFiles],
+          ["Storage Retention (Days)", calcs.safeRetention],
+          ["Hot Storage Footprint (GB)", calcs.hotStorageGb.toFixed(2)],
+          ["Hot Storage Footprint (TB)", calcs.hotStorageTb.toFixed(3)],
+          ["Tenant Base Pool (GB/month)", calcs.basePoolGb],
+          ["Tenant Pool Utilization (%)", calcs.poolUtilizationPct.toFixed(2)],
+          ["Calculated Add-On Capacity (GB)", calcs.overageGb]
+        ];
+
+        const csvContent = "data:text/csv;charset=utf-8," + rows.map(e => e.map(cell => `"${String(cell || '').replace(/"/g, '""')}"`).join(",")).join("\n");
+        const encodedUri = encodeURI(csvContent);
+        const link = document.createElement("a");
+        link.setAttribute("href", encodedUri);
+        link.setAttribute("download", `Zscaler_PCAP3_BOM_Sizing_${new Date().toISOString().slice(0,10)}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showToast("BOM CSV exported successfully.");
+      };
+
+      // Progress bar styling
+      const gaugeBarColor = calcs.poolUtilizationPct > 100 
+        ? "bg-rose-500" 
+        : calcs.poolUtilizationPct >= 75 
+          ? "bg-amber-500" 
+          : "bg-emerald-500";
+
+      const gaugeBadgeClass = calcs.poolUtilizationPct > 100 
+        ? "text-rose-700 bg-rose-50 border-rose-200" 
+        : calcs.poolUtilizationPct >= 75 
+          ? "text-amber-800 bg-amber-50 border-amber-200" 
+          : "text-emerald-700 bg-emerald-50 border-emerald-200";
+
+      return (
+        <div className="min-h-screen bg-[#f8fafc] text-slate-800">
+          {/* User Guide, Purpose & Architecture Manual Modal */}
+          <HelpModal isOpen={showHelpModal} onClose={() => setShowHelpModal(false)} />
+
+          {/* About Developer & Application Modal */}
+          <AboutModal isOpen={showAboutModal} onClose={() => setShowAboutModal(false)} />
+
+          {/* Toast Notification */}
+          {toastMsg && (
+            <div className="fixed bottom-6 right-6 z-50 flex items-center space-x-2.5 bg-slate-900 text-white px-4 py-2.5 rounded-lg shadow-xl text-xs font-medium animate-fade-in">
+              <Icon name="check" className="w-4 h-4 text-emerald-400" />
+              <span>{toastMsg}</span>
+            </div>
+          )}
+
+          {/* Top Application Header */}
+          <header className="border-b border-slate-200 bg-white sticky top-0 z-40 shadow-xs">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-4">
+              
+              {/* Brand Logo & Title */}
+              <div className="flex items-center space-x-4">
+                {/* JMc - 11-29-26 - Official Zscaler vector logo bug (zs-logo-bug-blue.svg) */}
+                <div className="flex items-center space-x-3">
+                  <div className="flex items-center space-x-2">
+                    <svg className="h-7 w-auto" viewBox="0 0 142 89" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M119.059 68.2821C131.442 67.3335 143.631 59.3542 141.337 45.1533C136.39 14.5473 84.4538 20.8247 69.9151 43.3119C71.2418 41.889 108.197 24.9818 124.587 43.7583C128.954 48.7523 124.449 62.0884 107.091 56.4247C74.5863 45.795 47.9965 66.3291 39.2345 77.768C43.5741 82.7342 49.2679 85.3288 59.4948 83.7664C83.4864 95.6517 111.21 84.6034 119.059 68.2821Z" fill="#256CF7"/>
+                      <path d="M34.3975 77.21H34.6186C37.2721 64.4599 47.9965 34.7467 91.5574 19.3461C91.6403 19.3461 79.755 15.0774 63.1433 22.3313C62.959 22.2755 62.784 22.2104 62.6181 22.136C62.4523 22.0802 62.2864 22.0151 62.1206 21.9407C61.9732 21.8663 61.8166 21.7919 61.6507 21.7175C61.4849 21.6431 61.319 21.5594 61.1532 21.4664C77.1568 10.7251 91.1704 6.17741 103.166 7.96299C95.8969 -0.490614 61.015 -6.68434 41.0312 13.5708C16.3485 8.63258 -0.95424 29.8084 0.0408056 49.115C1.00821 68.4495 21.8765 80.5022 33.7618 77.21H33.9829C34.0566 77.1914 34.1303 77.1821 34.204 77.1821C34.2777 77.1821 34.3422 77.1914 34.3975 77.21Z" fill="#256CF7"/>
+                    </svg>
+                    <span className="text-xl font-bold tracking-tight text-slate-900 font-sans">zscaler</span>
+                  </div>
+                  <div className="h-5 w-px bg-slate-200"></div>
+                  <div>
+                    <div className="flex items-center space-x-2">
+                      <span className="text-base font-bold text-slate-900 tracking-tight">PCAP 3.0 Sizing Calculator</span>
+                      <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                        Traffic Capture for NDR
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Navigation Menu & Action Buttons */}
+              <div className="flex items-center space-x-2.5">
+                <div className="flex items-center space-x-1 border-r border-slate-200 pr-2.5 mr-0.5">
+                  <button
+                    onClick={() => setShowHelpModal(true)}
+                    className="flex items-center space-x-1.5 px-3 py-1.5 text-sm font-semibold rounded-md text-slate-700 hover:text-blue-700 hover:bg-blue-50 border border-slate-200 transition"
+                    title="Open User Guide, Architectural Logic & Sizing Manual"
+                  >
+                    <Icon name="book-open" className="w-3.5 h-3.5 text-blue-600" />
+                    <span>Help</span>
+                  </button>
+                  <button
+                    onClick={() => setShowAboutModal(true)}
+                    className="flex items-center space-x-1.5 px-3 py-1.5 text-sm font-semibold rounded-md text-slate-700 hover:text-blue-700 hover:bg-blue-50 border border-slate-200 transition"
+                    title="About developer, contact information, and architecture"
+                  >
+                    <Icon name="info" className="w-3.5 h-3.5 text-blue-600" />
+                    <span>About</span>
+                  </button>
+                </div>
+
+                <button
+                  onClick={handleCopyClipboard}
+                  className="flex items-center space-x-1.5 px-3 py-1.5 text-sm font-semibold rounded-md bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 transition shadow-2xs"
+                  title="Copy formatted scoping report to clipboard"
+                >
+                  <Icon name={copyStatus ? "check" : "copy"} className="w-3.5 h-3.5 text-slate-500" />
+                  <span>{copyStatus ? "Copied" : "Copy Brief"}</span>
+                </button>
+                <button
+                  onClick={handleExportCsv}
+                  className="flex items-center space-x-1.5 px-3 py-1.5 text-sm font-semibold rounded-md bg-[#0073e6] hover:bg-[#005bb5] text-white transition shadow-xs"
+                  title="Export official BOM items to CSV"
+                >
+                  <Icon name="download" className="w-3.5 h-3.5" />
+                  <span>Export CSV</span>
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {/* Subheader Architecture Bar */}
+          <div className="bg-slate-100 border-b border-slate-200 px-4 py-2 text-sm">
+            <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-y-2 text-slate-600 font-mono">
+              <div className="flex items-center space-x-6 flex-wrap text-xs">
+                <span className="flex items-center space-x-1.5">
+                  <span className="w-2 h-2 rounded-full bg-blue-600"></span>
+                  <span>Flow Truncation Ceiling: <strong className="text-slate-800">{CONSTANTS.MAX_FLOW_DEPTH_MB} MB</strong></span>
+                </span>
+                <span className="flex items-center space-x-1.5">
+                  <span className="w-2 h-2 rounded-full bg-sky-500"></span>
+                  <span>Chunk Flush Size: <strong className="text-slate-800">{CONSTANTS.MAX_FILE_CHUNK_MB} MB</strong></span>
+                </span>
+                <span className="flex items-center space-x-1.5">
+                  <span className="w-2 h-2 rounded-full bg-indigo-500"></span>
+                  <span>In-Memory Queue: <strong className="text-slate-800">{CONSTANTS.MAX_FIFO_QUEUE_FILES} Chunks (0 Disk)</strong></span>
+                </span>
+                <span className="flex items-center space-x-1.5">
+                  <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
+                  <span>Base User Quota: <strong className="text-slate-800">{CONSTANTS.BASE_POOL_GB_PER_USER} GB/User/Mo</strong></span>
+                </span>
+              </div>
+              <div className="text-sm text-slate-500">
+                Mode: <span className="text-slate-700 font-medium">Deterministic Client-Side Engine</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Main Grid Content */}
+          <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+            
+            {/* JMc - 12-03-26 - AE Interactive Workflow Banner & 508-Compliant Output Shading */}
+            <div className="bg-gradient-to-r from-blue-50 via-indigo-50/40 to-blue-50 border border-blue-200 rounded-xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 shadow-xs">
+              <div className="flex items-center space-x-3">
+                <div className="w-9 h-9 rounded-lg bg-[#0073e6] text-white flex items-center justify-center font-bold text-base shrink-0 shadow-xs">
+                  <Icon name="sliders" className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="text-sm font-bold text-slate-900 flex items-center space-x-2">
+                    <span>Quick Start: Adjust Customer Settings on Left &rarr; Sizing & BOM Update Automatically on Right</span>
+                  </div>
+                  <p className="text-sm text-slate-600 mt-0.5">
+                    Enter your customer's seat count, daily traffic, and targeted capture percentage on the left panel. The right panel instantly calculates included quota, required SKUs, and cloud storage footprint in real time.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center space-x-2 shrink-0">
+                <button
+                  onClick={() => setShowHelpModal(true)}
+                  className="px-3.5 py-1.5 bg-white hover:bg-slate-50 text-blue-700 text-sm font-semibold rounded-lg border border-blue-200 transition shadow-xs flex items-center space-x-1.5"
+                  title="Open Step-by-Step AE/SE Sizing Guide"
+                >
+                  <Icon name="book-open" className="w-4 h-4 text-blue-600" />
+                  <span>AE/SE Field Guide</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              
+              {/* ========================================================================= */}
+              {/* LEFT COLUMN: DISCOVERY INPUT CONTROLS                                     */}
+              {/* ========================================================================= */}
+              <div className="lg:col-span-5 space-y-4">
+                <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-5">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                      <div className="flex items-center space-x-2">
+                        <h2 className="text-base font-bold text-slate-900 tracking-tight">Customer Inputs (Left Panel)</h2>
+                        <button
+                          type="button"
+                          onClick={() => setShowHelpModal(true)}
+                          className="flex items-center space-x-1 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2 py-0.5 rounded transition"
+                          title="Open Field Discovery & Telemetry Guide"
+                        >
+                          <Icon name="book-open" className="w-3 h-3 text-blue-600" />
+                          <span>Field Guide</span>
+                        </button>
+                      </div>
+                      <p className="text-sm text-slate-500">Adjust settings below. Results on the right update instantly.</p>
+                    </div>
+                    <button 
+                      onClick={() => {
+                        setUserCount(5000);
+                        setDailyEgressGb(2000);
+                        setPolicyScopePct(50);
+                        setTruncationDiscountPct(65);
+                        setRetentionDays(14);
+                        setCloudStorageDest('AWS S3 with SSE-KMS / SSE-C');
+                        setNdrPlatform('Vectra AI');
+                        setActiveHelp(null);
+                        showToast("Defaults restored.");
+                      }}
+                      className="text-sm text-slate-500 hover:text-blue-600 font-medium transition"
+                    >
+                      Reset Defaults
+                    </button>
+                  </div>
+
+                  {/* Input 1: Licensed ZIA User Seats */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-1.5">
+                        <label className="text-base font-bold text-slate-800">
+                          1. Licensed ZIA User Seats
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setActiveHelp(activeHelp === 'seats' ? null : 'seats')}
+                          className={`p-1 rounded-full transition flex items-center justify-center ${
+                            activeHelp === 'seats' 
+                              ? 'text-white bg-blue-600 shadow-xs' 
+                              : 'text-blue-600 bg-blue-50 hover:bg-blue-100 hover:text-blue-800 border border-blue-200'
+                          }`}
+                          title="View parameter guide & telemetry source"
+                        >
+                          <Icon name="help-circle" className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <div className="flex items-center space-x-1 bg-slate-50 border border-slate-300 rounded px-2 py-0.5">
+                        <input
+                          type="number"
+                          min="1"
+                          max="500000"
+                          value={userCount}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setUserCount(val === '' ? '' : Math.max(0, parseInt(val) || 0));
+                          }}
+                          onBlur={() => {
+                            if (!userCount || Number(userCount) < 1) {
+                              setUserCount(1);
+                            }
+                          }}
+                          className="w-20 bg-transparent text-right font-mono text-sm text-slate-900 font-bold focus:outline-none"
+                        />
+                        <span className="text-sm text-slate-500 font-mono">seats</span>
+                      </div>
+                    </div>
+                    {activeHelp === 'seats' && <HelpCard guide={PARAMETER_GUIDES.seats} onClose={() => setActiveHelp(null)} />}
+                    <input
+                      type="range"
+                      min="100"
+                      max="100000"
+                      step="100"
+                      value={Math.min(100000, Math.max(100, Number(userCount) || 100))}
+                      onChange={(e) => setUserCount(parseInt(e.target.value))}
+                      className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer"
+                    />
+                    <div className="flex justify-between text-sm text-slate-500 font-mono">
+                      <span>100 seats</span>
+                      <span>Included Pool: <strong className="text-emerald-700">{formatNum(calcs.basePoolGb)} GB/mo</strong></span>
+                      <span>100k seats</span>
+                    </div>
+                  </div>
+
+                  {/* Input 2: Raw Daily Firewall/Proxy Egress */}
+                  <div className="space-y-2 pt-3 border-t border-slate-100">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-1.5">
+                        <label className="text-base font-bold text-slate-800">
+                          2. Raw Daily Egress Volume
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setActiveHelp(activeHelp === 'egress' ? null : 'egress')}
+                          className={`p-1 rounded-full transition flex items-center justify-center ${
+                            activeHelp === 'egress' 
+                              ? 'text-white bg-blue-600 shadow-xs' 
+                              : 'text-blue-600 bg-blue-50 hover:bg-blue-100 hover:text-blue-800 border border-blue-200'
+                          }`}
+                          title="View parameter guide & telemetry source"
+                        >
+                          <Icon name="help-circle" className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <div className="flex items-center space-x-1 bg-slate-50 border border-slate-300 rounded px-2 py-0.5">
+                        <input
+                          type="number"
+                          min="1"
+                          max="1000000"
+                          value={dailyEgressGb}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setDailyEgressGb(val === '' ? '' : Math.max(0, parseFloat(val) || 0));
+                          }}
+                          onBlur={() => {
+                            if (!dailyEgressGb || Number(dailyEgressGb) < 0) {
+                              setDailyEgressGb(0);
+                            }
+                          }}
+                          className="w-24 bg-transparent text-right font-mono text-sm text-slate-900 font-bold focus:outline-none"
+                        />
+                        <span className="text-sm text-slate-500 font-mono">GB/day</span>
+                      </div>
+                    </div>
+                    {activeHelp === 'egress' && <HelpCard guide={PARAMETER_GUIDES.egress} onClose={() => setActiveHelp(null)} />}
+                    <input
+                      type="range"
+                      min="50"
+                      max="20000"
+                      step="50"
+                      value={Math.min(20000, Math.max(50, Number(dailyEgressGb) || 50))}
+                      onChange={(e) => setDailyEgressGb(parseFloat(e.target.value))}
+                      className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer"
+                    />
+                    <div className="flex justify-between text-sm text-slate-500 font-mono">
+                      <span>50 GB/day</span>
+                      <span>Monthly Raw: <strong className="text-slate-800">{formatNum(calcs.monthlyRawGb)} GB/mo</strong></span>
+                      <span>20,000 GB/day</span>
+                    </div>
+                  </div>
+
+                  {/* Input 3: Control Capture Policy Scope % */}
+                  <div className="space-y-2 pt-3 border-t border-slate-100">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-1.5">
+                        <label className="text-base font-bold text-slate-800">
+                          3. Traffic Selected for Capture (% of Total Network)
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setActiveHelp(activeHelp === 'scope' ? null : 'scope')}
+                          className={`p-1 rounded-full transition flex items-center justify-center ${
+                            activeHelp === 'scope' 
+                              ? 'text-white bg-blue-600 shadow-xs' 
+                              : 'text-blue-600 bg-blue-50 hover:bg-blue-100 hover:text-blue-800 border border-blue-200'
+                          }`}
+                          title="View parameter guide & telemetry source"
+                        >
+                          <Icon name="help-circle" className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <span className="font-mono text-sm font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded">
+                        {policyScopePct}%
+                      </span>
+                    </div>
+                    {activeHelp === 'scope' && <HelpCard guide={PARAMETER_GUIDES.scope} onClose={() => setActiveHelp(null)} />}
+                    <input
+                      type="range"
+                      min="1"
+                      max="100"
+                      value={policyScopePct}
+                      onChange={(e) => setPolicyScopePct(parseInt(e.target.value))}
+                      className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer"
+                    />
+                    <div className="grid grid-cols-3 gap-1.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setPolicyScopePct(15)}
+                        className={`text-sm px-2.5 py-1.5 rounded border text-center font-medium transition ${
+                          policyScopePct === 15 
+                            ? "bg-blue-50 border-blue-500 text-blue-700 font-semibold shadow-2xs" 
+                            : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
+                        }`}
+                      >
+                        High-Risk (15%)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPolicyScopePct(50)}
+                        className={`text-sm px-2.5 py-1.5 rounded border text-center font-medium transition ${
+                          policyScopePct === 50 
+                            ? "bg-blue-50 border-blue-500 text-blue-700 font-semibold shadow-2xs" 
+                            : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
+                        }`}
+                      >
+                        Targeted (50%)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPolicyScopePct(100)}
+                        className={`text-sm px-2.5 py-1.5 rounded border text-center font-medium transition ${
+                          policyScopePct === 100 
+                            ? "bg-blue-50 border-blue-500 text-blue-700 font-semibold shadow-2xs" 
+                            : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
+                        }`}
+                      >
+                        Full Wire (100%)
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Input 4: 64 MB Flow Truncation Discount % */}
+                  <div className="space-y-2 pt-3 border-t border-slate-100">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-1.5">
+                        <label className="text-base font-bold text-slate-800">
+                          4. Large Stream Discount (64 MB Flow Ceiling)
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setActiveHelp(activeHelp === 'truncation' ? null : 'truncation')}
+                          className={`p-1 rounded-full transition flex items-center justify-center ${
+                            activeHelp === 'truncation' 
+                              ? 'text-white bg-blue-600 shadow-xs' 
+                              : 'text-blue-600 bg-blue-50 hover:bg-blue-100 hover:text-blue-800 border border-blue-200'
+                          }`}
+                          title="View parameter guide & telemetry source"
+                        >
+                          <Icon name="help-circle" className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <span className="font-mono text-sm font-bold text-sky-800 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded">
+                        {truncationDiscountPct}%
+                      </span>
+                    </div>
+                    {activeHelp === 'truncation' && <HelpCard guide={PARAMETER_GUIDES.truncation} onClose={() => setActiveHelp(null)} />}
+                    <input
+                      type="range"
+                      min="0"
+                      max="90"
+                      value={truncationDiscountPct}
+                      onChange={(e) => setTruncationDiscountPct(parseInt(e.target.value))}
+                      className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer"
+                    />
+                    <div className="grid grid-cols-3 gap-1.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setTruncationDiscountPct(20)}
+                        className={`text-sm px-2.5 py-1.5 rounded border text-center font-medium transition ${
+                          truncationDiscountPct === 20 
+                            ? "bg-sky-50 border-sky-500 text-sky-800 font-semibold shadow-2xs" 
+                            : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
+                        }`}
+                      >
+                        API/Txn (20%)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTruncationDiscountPct(65)}
+                        className={`text-sm px-2.5 py-1.5 rounded border text-center font-medium transition ${
+                          truncationDiscountPct === 65 
+                            ? "bg-sky-50 border-sky-500 text-sky-800 font-semibold shadow-2xs" 
+                            : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
+                        }`}
+                      >
+                        Enterprise (65%)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTruncationDiscountPct(80)}
+                        className={`text-sm px-2.5 py-1.5 rounded border text-center font-medium transition ${
+                          truncationDiscountPct === 80 
+                            ? "bg-sky-50 border-sky-500 text-sky-800 font-semibold shadow-2xs" 
+                            : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
+                        }`}
+                      >
+                        Backup/ISO (80%)
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Input 5: Cloud Storage Retention Window */}
+                  <div className="space-y-2 pt-3 border-t border-slate-100">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-1.5">
+                        <label className="text-base font-bold text-slate-800">
+                          5. Storage Retention Window
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setActiveHelp(activeHelp === 'retention' ? null : 'retention')}
+                          className={`p-1 rounded-full transition flex items-center justify-center ${
+                            activeHelp === 'retention' 
+                              ? 'text-white bg-blue-600 shadow-xs' 
+                              : 'text-blue-600 bg-blue-50 hover:bg-blue-100 hover:text-blue-800 border border-blue-200'
+                          }`}
+                          title="View parameter guide & telemetry source"
+                        >
+                          <Icon name="help-circle" className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <div className="flex items-center space-x-1 bg-slate-50 border border-slate-300 rounded px-2 py-0.5">
+                        <input
+                          type="number"
+                          min="1"
+                          max="90"
+                          value={retentionDays}
+                          onChange={(e) => setRetentionDays(Math.min(90, Math.max(1, parseInt(e.target.value) || 1)))}
+                          className="w-12 bg-transparent text-right font-mono text-sm text-slate-900 font-bold focus:outline-none"
+                        />
+                        <span className="text-sm text-slate-500 font-mono">days</span>
+                      </div>
+                    </div>
+                    {activeHelp === 'retention' && <HelpCard guide={PARAMETER_GUIDES.retention} onClose={() => setActiveHelp(null)} />}
+                    <input
+                      type="range"
+                      min="1"
+                      max="90"
+                      value={retentionDays}
+                      onChange={(e) => setRetentionDays(parseInt(e.target.value))}
+                      className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer"
+                    />
+                    <div className="flex justify-between text-sm text-slate-500 font-mono">
+                      <span>1 Day</span>
+                      <span>14 Days (Standard)</span>
+                      <span>90 Days (Forensic)</span>
+                    </div>
+                  </div>
+
+                  {/* Input 6: Ecosystem Selectors */}
+                  <div className="pt-3 border-t border-slate-100 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-1.5">
+                        <span className="text-base font-bold text-slate-800">6. Cloud & NDR Ecosystem</span>
+                        <button
+                          type="button"
+                          onClick={() => setActiveHelp(activeHelp === 'ecosystem' ? null : 'ecosystem')}
+                          className={`p-1 rounded-full transition flex items-center justify-center ${
+                            activeHelp === 'ecosystem' 
+                              ? 'text-white bg-blue-600 shadow-xs' 
+                              : 'text-blue-600 bg-blue-50 hover:bg-blue-100 hover:text-blue-800 border border-blue-200'
+                          }`}
+                          title="View parameter guide & telemetry source"
+                        >
+                          <Icon name="help-circle" className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                    {activeHelp === 'ecosystem' && <HelpCard guide={PARAMETER_GUIDES.ecosystem} onClose={() => setActiveHelp(null)} />}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-sm font-semibold text-slate-700 mb-1">
+                          Cloud Storage Destination:
+                        </label>
+                        <select
+                          value={cloudStorageDest}
+                          onChange={(e) => setCloudStorageDest(e.target.value)}
+                          className="w-full bg-white border border-slate-300 rounded-md px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
+                        >
+                          <option value="AWS S3 with SSE-KMS / SSE-C">AWS S3 (SSE-KMS / SSE-C)</option>
+                          <option value="Microsoft Azure Blob Storage">Microsoft Azure Blob Storage</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-sm font-semibold text-slate-700 mb-1">
+                          Consuming NDR Platform:
+                        </label>
+                        <select
+                          value={ndrPlatform}
+                          onChange={(e) => setNdrPlatform(e.target.value)}
+                          className="w-full bg-white border border-slate-300 rounded-md px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
+                        >
+                          <option value="Vectra AI">Vectra AI</option>
+                          <option value="Corelight">Corelight</option>
+                          <option value="Darktrace">Darktrace</option>
+                          <option value="Gigamon">Gigamon</option>
+                          <option value="Custom NDR / SIEM">Custom NDR / SIEM</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Sizing Telemetry Summary Cards */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-1 shadow-2xs">
+                    <span className="text-sm font-medium text-slate-600">Daily PCAP Stream</span>
+                    <div className="text-xl font-bold font-mono text-slate-900">
+                      {formatNum(calcs.dailyPcapGb, 1)} <span className="text-sm text-slate-500 font-normal">GB/day</span>
+                    </div>
+                    <div className="text-sm text-slate-500 font-mono">
+                      ~{formatNum(Math.ceil((calcs.dailyPcapGb * 1024) / CONSTANTS.MAX_FILE_CHUNK_MB))} chunks/day
+                    </div>
+                  </div>
+
+                  <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-1 shadow-2xs">
+                    <span className="text-sm font-medium text-slate-600">Hot Bucket Footprint</span>
+                    <div className="text-xl font-bold font-mono text-blue-700">
+                      {calcs.hotStorageTb >= 1 ? `${calcs.hotStorageTb.toFixed(2)} TB` : `${formatNum(calcs.hotStorageGb, 0)} GB`}
+                    </div>
+                    <div className="text-sm text-slate-500 font-mono">
+                      {calcs.safeRetention}-day retention
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* ========================================================================= */}
+              {/* RIGHT COLUMN: REAL-TIME OUTPUT PANELS (508-COMPLIANT SHADED CONTAINER)   */}
+              {/* ========================================================================= */}
+              <div className="lg:col-span-7 bg-slate-100/90 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4.5 shadow-2xs">
+                
+                {/* Right Panel Header Bar */}
+                <div className="flex items-center justify-between border-b border-slate-200/90 pb-2.5 px-1">
+                  <div className="flex items-center space-x-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-blue-600 animate-pulse"></span>
+                    <h2 className="text-base font-bold text-slate-900 tracking-tight">Sizing & BOM Results (Right Panel)</h2>
+                  </div>
+                  <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-600 shadow-2xs">
+                    Live Automatic Recalculation
+                  </span>
+                </div>
+                
+                {/* ----------------------------------------------------------------------- */}
+                {/* PANEL A: TRAFFIC FUNNEL & FLOW TRUNCATION VISUALIZATION                 */}
+                {/* ----------------------------------------------------------------------- */}
+                <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                      <h3 className="text-base font-bold text-slate-900 tracking-tight">Step 1: Traffic Filtering Breakdown</h3>
+                      <p className="text-sm text-slate-500">How total raw customer traffic is filtered down to the net recorded PCAP stream</p>
+                    </div>
+                    <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded bg-slate-100 border border-slate-200 text-slate-700">
+                      {(100 - (calcs.actualPcapGb / (calcs.monthlyRawGb || 1)) * 100).toFixed(1)}% Reduction
+                    </span>
+                  </div>
+
+                  {/* Funnel Horizontal Bars */}
+                  <div className="space-y-4 pt-1">
+                    {/* Bar 1: Raw Egress */}
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between text-sm">
+                        <span className="font-semibold text-slate-700 flex items-center space-x-2">
+                          <span className="w-2.5 h-2.5 rounded-sm bg-slate-400 inline-block"></span>
+                          <span>1. Total Monthly Raw Wire Egress</span>
+                        </span>
+                        <span className="font-mono font-bold text-slate-900">
+                          {formatNum(calcs.monthlyRawGb)} GB/mo <span className="text-slate-500 font-normal">({(calcs.monthlyRawGb/1024).toFixed(1)} TB)</span>
+                        </span>
+                      </div>
+                      <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden border border-slate-200">
+                        <div className="bg-slate-400 h-full rounded-full w-full"></div>
+                      </div>
+                    </div>
+
+                    {/* Bar 2: Policy-Scoped Wire */}
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between text-sm">
+                        <span className="font-semibold text-slate-700 flex items-center space-x-2">
+                          <span className="w-2.5 h-2.5 rounded-sm bg-[#0073e6] inline-block"></span>
+                          <span>2. Targeted Capture Traffic ({calcs.safePolicyPct}% of raw)</span>
+                        </span>
+                        <span className="font-mono font-bold text-blue-700">
+                          {formatNum(calcs.scopedWireGb, 1)} GB/mo <span className="text-slate-500 font-normal">({(calcs.scopedWireGb/1024).toFixed(2)} TB)</span>
+                        </span>
+                      </div>
+                      <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden border border-slate-200">
+                        <div 
+                          className="bg-[#0073e6] h-full rounded-full transition-all duration-300"
+                          style={{ width: `${Math.min(100, Math.max(1, (calcs.scopedWireGb / (calcs.monthlyRawGb || 1)) * 100))}%` }}
+                        ></div>
+                      </div>
+                      <div className="flex justify-between text-sm text-slate-500">
+                        <span>ZIA Policy Filter: Dropped {formatNum(calcs.monthlyRawGb - calcs.scopedWireGb, 1)} GB un-scoped traffic</span>
+                        <span className="text-blue-700 font-mono font-medium">-{100 - calcs.safePolicyPct}%</span>
+                      </div>
+                    </div>
+
+                    {/* Bar 3: Clamped PCAPNG Ingest */}
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between text-sm">
+                        <span className="font-semibold text-slate-700 flex items-center space-x-2">
+                          <span className="w-2.5 h-2.5 rounded-sm bg-sky-500 inline-block"></span>
+                          <span>3. Net Recorded PCAP Stream (Sent to Customer Cloud)</span>
+                        </span>
+                        <span className="font-mono font-bold text-sky-700">
+                          {formatNum(calcs.actualPcapGb, 1)} GB/mo <span className="text-slate-500 font-normal">({(calcs.actualPcapGb/1024).toFixed(2)} TB)</span>
+                        </span>
+                      </div>
+                      <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden border border-slate-200">
+                        <div 
+                          className="bg-sky-500 h-full rounded-full transition-all duration-300"
+                          style={{ width: `${Math.min(100, Math.max(1, (calcs.actualPcapGb / (calcs.monthlyRawGb || 1)) * 100))}%` }}
+                        ></div>
+                      </div>
+                      <div className="flex justify-between text-sm text-slate-500">
+                        <span>64 MB Depth Ceiling: Discarded {formatNum(calcs.droppedElephantGb, 1)} GB elephant flow bytes</span>
+                        <span className="text-sky-700 font-mono font-medium">-{calcs.safeTruncPct}% elephant discard</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* ----------------------------------------------------------------------- */}
+                {/* PANEL B: TENANT POOL UTILIZATION GAUGE & OPTIMIZER                      */}
+                {/* ----------------------------------------------------------------------- */}
+                <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                      <h3 className="text-base font-bold text-slate-900 tracking-tight">Step 2: Included Quota vs. Actual Ingest</h3>
+                      <p className="text-sm text-slate-500">Zscaler includes 4 GB per user seat per month. Check if the customer fits in quota or needs add-ons.</p>
+                    </div>
+                    <div className={`px-2.5 py-1 rounded text-sm font-mono font-bold border ${gaugeBadgeClass}`}>
+                      {calcs.poolUtilizationPct.toFixed(1)}% Capacity
+                    </div>
+                  </div>
+
+                  {/* Progress Bar Gauge */}
+                  <div className="space-y-2">
+                    <div className="flex justify-between text-sm font-mono">
+                      <span className="text-slate-600">
+                        Ingest: <strong className="text-slate-900">{formatNum(calcs.actualPcapGb, 1)} GB</strong>
+                      </span>
+                      <span className="text-slate-600">
+                        Base Pool: <strong className="text-emerald-700">{formatNum(calcs.basePoolGb)} GB</strong> ({calcs.safeUsers} seats × 4 GB)
+                      </span>
+                    </div>
+                    <div className="w-full bg-slate-100 h-3 rounded-full overflow-hidden border border-slate-200 relative">
+                      <div 
+                        className={`h-full rounded-full transition-all duration-300 ${gaugeBarColor}`}
+                        style={{ width: `${Math.min(100, calcs.poolUtilizationPct)}%` }}
+                      ></div>
+                    </div>
+                  </div>
+
+                  {/* Optimization Advisor */}
+                  {calcs.poolUtilizationPct > 100 ? (
+                    <div className="bg-rose-50 border border-rose-200 rounded-lg p-3.5 space-y-2">
+                      <div className="flex items-start space-x-2.5">
+                        <Icon name="alert-circle" className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                        <div className="space-y-1">
+                          <h4 className="text-xs font-bold text-rose-800">
+                            Tenant Base Pool Exceeded by {formatNum(calcs.overageGb)} GB/month
+                          </h4>
+                          <p className="text-sm text-slate-600">
+                            Current capture volume exceeds the included 4 GB/user base pool. To operate within the included pool without purchasing add-on SKU <strong>ZIA-TRAFFIC-CAP-EXTRAGB-PRE</strong>:
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between bg-white border border-rose-200 rounded p-2.5 text-xs">
+                        <div className="text-slate-700">
+                          Recommended Setting to Avoid Add-On Cost: <strong className="text-emerald-700 font-mono text-sm">{calcs.targetZeroOverageScopePct}%</strong> <span className="text-slate-500">(currently {calcs.safePolicyPct}%)</span>
+                        </div>
+                        <button
+                          onClick={() => {
+                            setPolicyScopePct(calcs.targetZeroOverageScopePct);
+                            showToast(`Policy scope calibrated to ${calcs.targetZeroOverageScopePct}%.`);
+                          }}
+                          className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded transition shadow-2xs"
+                        >
+                          Apply {calcs.targetZeroOverageScopePct}% Scope
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 flex items-center space-x-2.5 text-sm text-emerald-800">
+                      <Icon name="check-circle" className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span>
+                        <strong>Optimal Sizing:</strong> Traffic capture fits 100% within the included tenant base pool ({formatNum(calcs.basePoolGb)} GB/month). Zero add-on SKUs required.
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* ----------------------------------------------------------------------- */}
+                {/* PANEL C: OFFICIAL BILL OF MATERIALS (BOM) TABLE                         */}
+                {/* ----------------------------------------------------------------------- */}
+                <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                      <h3 className="text-base font-bold text-slate-900 tracking-tight">Step 3: Official Bill of Materials (BOM for CPQ / Salesforce)</h3>
+                      <p className="text-sm text-slate-500">Official SKU part numbers, quantities, and order justifications</p>
+                    </div>
+                  </div>
+
+                  {/* Clean Enterprise Data Table */}
+                  <div className="overflow-x-auto custom-scroll border border-slate-200 rounded-lg">
+                    <table className="w-full text-left text-sm border-collapse">
+                      <thead>
+                        <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-mono text-sm">
+                          <th className="py-2.5 px-3 font-semibold">SKU Part Number</th>
+                          <th className="py-2.5 px-3 font-semibold">Product Description</th>
+                          <th className="py-2.5 px-3 font-semibold text-right">Quantity</th>
+                          <th className="py-2.5 px-3 font-semibold">Licensing Basis</th>
+                          <th className="py-2.5 px-3 font-semibold">Order Justification</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 font-sans">
+                        <tr className="hover:bg-slate-50/70 transition">
+                          <td className="py-3 px-3 font-mono font-bold text-blue-700 whitespace-nowrap">
+                            ZIA_TRAFFIC_CAPTURE_ADVANCE
+                          </td>
+                          <td className="py-3 px-3 text-slate-800 font-medium whitespace-nowrap">
+                            ZIA Traffic Capture for NDR (PCAP 3.0)
+                          </td>
+                          <td className="py-3 px-3 font-mono font-bold text-slate-900 text-right">
+                            {formatNum(calcs.safeUsers)}
+                          </td>
+                          <td className="py-3 px-3 text-slate-600 whitespace-nowrap">
+                            Annual Per-User (1:1 ZIA Match)
+                          </td>
+                          <td className="py-3 px-3 text-slate-700">
+                            Included <strong className="text-emerald-700 font-mono">{formatNum(calcs.basePoolGb)} GB/mo</strong> tenant pool ({CONSTANTS.BASE_POOL_GB_PER_USER} GB/user/month)
+                          </td>
+                        </tr>
+
+                        <tr className="hover:bg-slate-50/70 transition">
+                          <td className="py-3 px-3 font-mono font-bold text-amber-700 whitespace-nowrap">
+                            ZIA-TRAFFIC-CAP-EXTRAGB-PRE
+                          </td>
+                          <td className="py-3 px-3 text-slate-800 font-medium whitespace-nowrap">
+                            ZIA Traffic Capture Extra Capacity Add-On
+                          </td>
+                          <td className="py-3 px-3 font-mono font-bold text-right">
+                            <span className={calcs.overageGb > 0 ? "text-amber-800 font-bold" : "text-slate-400"}>
+                              {formatNum(calcs.overageGb)}
+                            </span>
+                          </td>
+                          <td className="py-3 px-3 text-slate-600 whitespace-nowrap">
+                            Monthly Pooled GB Add-On
+                          </td>
+                          <td className="py-3 px-3">
+                            {calcs.overageGb > 0 ? (
+                              <span className="text-amber-800 font-medium">
+                                +{formatNum(calcs.overageGb)} GB/month required beyond tenant base pool
+                              </span>
+                            ) : (
+                              <span className="text-slate-400 italic">
+                                0 GB required (Contained inside base pool)
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* ----------------------------------------------------------------------- */}
+                {/* PANEL D: CUSTOMER CLOUD & NDR ARCHITECTURAL BRIEF                       */}
+                {/* ----------------------------------------------------------------------- */}
+                <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                      <h3 className="text-base font-bold text-slate-900 tracking-tight">Step 4: Customer Cloud Storage & NDR Retention Footprint Brief</h3>
+                      <p className="text-sm text-slate-500">Estimated storage space required in AWS S3 or Azure Blob for the customer's retention window</p>
+                    </div>
+                  </div>
+
+                  {/* Cloud Metrics Cards */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-1">
+                      <span className="text-sm font-medium text-slate-600">Storage Destination</span>
+                      <div className="text-xs font-bold text-slate-800 truncate">{cloudStorageDest}</div>
+                      <div className="text-xs text-blue-700">Target NDR: {ndrPlatform}</div>
+                    </div>
+
+                    <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-1">
+                      <span className="text-sm font-medium text-slate-600">Hot Bucket Footprint</span>
+                      <div className="text-sm font-bold font-mono text-slate-900">
+                        {formatNum(calcs.hotStorageGb, 1)} GB <span className="text-slate-500 text-xs font-normal">({calcs.hotStorageTb.toFixed(2)} TB)</span>
+                      </div>
+                      <div className="text-sm text-slate-500">{calcs.safeRetention} Days Retention</div>
+                    </div>
+
+                    <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-1">
+                      <span className="text-sm font-medium text-slate-600">Monthly Flushed Files</span>
+                      <div className="text-sm font-bold font-mono text-slate-900">
+                        ~{formatNum(calcs.estimatedMonthlyFiles)} chunks
+                      </div>
+                      <div className="text-sm text-slate-500">Max 32 MB per PCAPNG</div>
+                    </div>
+                  </div>
+
+                  {/* Technical Caveats Box */}
+                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-2">
+                    <div className="flex items-center space-x-2 text-sm font-bold text-slate-800">
+                      <Icon name="shield" className="w-4 h-4 text-blue-600" />
+                      <span>Architecture & Engineering Caveats:</span>
+                    </div>
+                    <ul className="space-y-1.5 text-sm text-slate-600 list-disc list-inside leading-relaxed">
+                      <li>
+                        <strong className="text-slate-800">Pre-Policy / Pre-SSL Decryption:</strong> Capture occurs at the ingress tap before SSL/TLS decryption and before policy evaluation. Captured PCAPNG files deliver raw, wire-encrypted payload data without plaintext exposure.
+                      </li>
+                      <li>
+                        <strong className="text-slate-800">Layer 3 IP Capture with Synthetic L2:</strong> Packet inspection taps packets at the IP Layer (L3). PCAPNG chunks are written with synthesized Layer 2 Ethernet headers for compatibility with standard NDR parsers ({ndrPlatform}).
+                      </li>
+                      <li>
+                        <strong className="text-slate-800">Zero Local Disk Storage:</strong> Public and Private Service Edges buffer up to a maximum of 3 in-memory FIFO chunks (32 MB each) per tenant in shared memory. Files are streamed directly to customer cloud storage ({cloudStorageDest}) via HTTPS multipart upload.
+                      </li>
+                    </ul>
+                  </div>
+
+                  {/* Bottom Footer Actions */}
+                  <div className="pt-2 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div className="text-slate-500 text-xs">
+                      Deterministic Client-Side Calculations (Zero Customer Data Stored)
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <button
+                        onClick={handleCopyClipboard}
+                        className="px-3 py-1.5 rounded-md bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-semibold transition"
+                      >
+                        Copy Brief
+                      </button>
+                      <button
+                        onClick={handleExportCsv}
+                        className="px-3 py-1.5 rounded-md bg-[#0073e6] hover:bg-[#005bb5] text-white font-semibold transition shadow-xs"
+                      >
+                        Export CSV
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          </main>
+
+          {/* Footer */}
+          <footer className="border-t border-slate-200 bg-white py-4 mt-8 text-center text-sm text-slate-500 font-mono">
+            <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
+              <span>Zscaler PCAP 3.0 Sizing Engine • Enterprise Sizing Tool</span>
+              <span>Constants: 64MB Flow Truncation | 32MB Flushes | 4GB/User Pool</span>
+            </div>
+          </footer>
+        </div>
+      );
+    }
+
+    // JMc - 11-20-26 - Concurrent Root Mount
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
