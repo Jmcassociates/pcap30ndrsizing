@@ -16,7 +16,7 @@ The calculation engine enforces immutable Zscaler Service Edge shared-memory cap
 2. **PCAPNG File Chunk Size (`MAX_FILE_CHUNK_MB = 32`)**: Flushed PCAPNG file chunks are capped at 32 MB in Service Edge shared memory before streaming to cloud storage.
 3. **Buffer Idle Flush Timer (`MAX_BUFFER_TIMEOUT_MIN = 5`)**: Incomplete PCAPNG file chunks automatically flush to cloud storage after 5 minutes of idle inactivity.
 4. **In-Memory FIFO Queue Ceiling (`MAX_FIFO_QUEUE_FILES = 3`)**: Service Edges utilize zero local disk storage. Up to 3 in-memory chunks (32 MB each) are buffered per tenant in shared memory before direct streaming to customer object storage.
-5. **Tenant Pooled Quota (`BASE_POOL_GB_PER_USER = 4`)**: Each licensed user seat under the Advanced NDR SKU contributes 4 GB per month to a shared, enterprise-wide tenant capture pool.
+5. **Tenant Pooled Quota (`BASE_POOL_GB_PER_USER = 8`)**: Each licensed user seat under the Advanced NDR SKU contributes 8 GB per month to a shared, enterprise-wide tenant capture pool (e.g. 5,000 seats = 40,000 GB / ~39.1 TB/month). Captured traffic is strictly authenticated egress forwarded via Zscaler Client Connector (ZCC).
 6. **Billing Cycle Standard (`BILLING_CYCLE_DAYS = 30`)**: Standard monthly calendar multiplier.
 
 ---
@@ -69,8 +69,8 @@ The top navigation bar provides instant access to guidance and developer metadat
 The left discovery panel provides six discovery inputs with synchronized numeric fields, sliders, and interactive discovery guidance:
 - **Contextual Help Popovers `(?)`**: Prominent blue help icons next to each parameter expand inline discovery guidance detailing expected values, telemetry sources (ZIA Web Insights, NGFW egress logs, SOC retention SLAs, and CPQ contracts), and architectural sizing impacts.
 
-1. **Licensed ZIA User Seats (`userCount`)**: Enter the total count of ZIA licensed users (minimum: 1, maximum: 500,000). The Advanced NDR capture SKU requires a 1:1 match with core ZIA user licensing. Source: ZIA Admin Portal (`Administration > Company Profile`) or CPQ Order Form. Baseline quota: `userCount * 4 GB/month`.
-2. **Raw Daily Firewall/Proxy Egress (`dailyEgressGb`)**: Enter the customer's total outbound raw bandwidth volume in GB/day passing through ZIA forwarding and firewall taps. Source: ZIA Web Insights (`Analytics > Web Insights > Bandwidth`) or perimeter NGFW egress logs.
+1. **Licensed ZIA User Seats (`userCount`)**: Enter the total count of ZIA licensed users (minimum: 1, maximum: 500,000). The Advanced NDR capture SKU requires a 1:1 match with core ZIA user licensing. Source: ZIA Admin Portal (`Administration > Company Profile`) or CPQ Order Form. Baseline quota: `userCount * 8 GB/month`.
+2. **Authenticated ZCC Daily Egress (`dailyEgressGb`)**: Enter the customer's total daily outbound authenticated bandwidth in GB/day forwarded via Zscaler Client Connector (ZCC) to ZIA. (PCAP 3.0 captures strictly authenticated ZCC traffic). Source: ZIA Web Insights (`Analytics > Web Insights > Bandwidth`, filtered by Authenticated Users) or endpoint network telemetry.
 3. **Capture Policy Scope % (`policyScopePct`)**: Select or enter the percentage of total wire traffic subject to PCAP 3.0 capture based on ZIA Control Capture policy definitions (ports, protocols, high-risk subnets, threat profiles). Source: SOC Lead / CISO threat matrix. Preset buttons provide quick scoping baselines:
    - High-Risk Subnets/Ports Only: 15%
    - Targeted NDR Policy: 50%
