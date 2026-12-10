@@ -1363,16 +1363,16 @@ Workload Profile:     ${WORKLOAD_PRESETS.find(p => p.id === presetId)?.name}
                     <input
                       type="range"
                       min="50"
-                      max="20000"
+                      max="100000"
                       step="50"
-                      value={Math.min(20000, Math.max(50, Number(dailyEgressGb) || 50))}
+                      value={Math.min(100000, Math.max(50, Number(dailyEgressGb) || 50))}
                       onChange={(e) => setDailyEgressGb(parseFloat(e.target.value))}
                       className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer"
                     />
                     <div className="flex justify-between text-xs text-slate-500 font-mono">
                       <span>50 GB/day</span>
                       <span>ZCC Gross: <strong className="text-slate-800">{formatNum(calcs.monthlyRawGb)} GB/mo</strong></span>
-                      <span>20k GB/day</span>
+                      <span>100k GB/day</span>
                     </div>
                   </div>
 
