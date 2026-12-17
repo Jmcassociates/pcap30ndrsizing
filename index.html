@@ -1,15 +1,26 @@
 <!DOCTYPE html>
 <html lang="en">
 <!--
-  JMc - 11-20-26 - Standalone single-file deployment architecture.
-  Refactored to enterprise light theme with authentic Zscaler vector branding and native DOM styling.
+  Zscaler PCAP 3.0 (Traffic Capture for NDR) Sizing & BOM Calculator v2.1
+  Official PM Sizing Specification Edition (Auth Traffic, 8GB Base SLA, Streaming Bypass & 3-Topology Reductions).
+  Author: James McCabe, Federal Solutions Architect, Zscaler Government Solutions (jmccabe@zscaler.com)
+  
+  JMc - 2026-12-17 - Updated sizing engine to enforce Product Management (Abhishek Gupta) 3-topology formula:
+  1. Base Quota: 8 GB/user/month SLA included in Base SKU (ZIA_TRAFFIC_CAPTURE_ADVANCE).
+  2. Telemetry Scope: Authenticated ZCC traffic only from Maestro (Account Explorer > Traffic > ZIA Auth).
+  3. Streaming Protocols Bypass: Deducts Network Application Category = Streaming Media (e.g. 2 GB/user/month).
+  4. Topology Multipliers (64MB Flow Cutoff + Edge Processing):
+     - Cloud DC Only: 50% multiplier applied to eligible extra GB.
+     - Cloud DC + PZEN (Hybrid): 30% multiplier applied to eligible extra GB.
+     - Only PZEN (100% On-Prem): 0% Extra GB SKU needed (fits 100% in Base SKU).
+  5. Mandatory Policy: Unauthenticated and All ZIA bulk traffic strictly excluded and routed to PM review.
 -->
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Zscaler PCAP 3.0 (Traffic Capture for NDR) BOM & Storage Sizing Calculator</title>
+  <title>Zscaler PCAP 3.0 Sizing & BOM Calculator v2.1</title>
   
-  <!-- JMc - 11-20-26 - Tailwind CSS CDN injection configured for enterprise corporate palette -->
+  <!-- Tailwind CSS CDN configured for enterprise corporate palette -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -41,7 +52,6 @@
   </script>
 
   <!-- Google Fonts: Inter & JetBrains Mono -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 
@@ -53,7 +63,6 @@
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 
   <style>
-    /* JMc - 11-28-26 - Global responsive typography scale, range slider styling, and corporate clean scrollbars */
     html {
       font-size: 16.5px;
     }
@@ -80,15 +89,100 @@
     .custom-scroll::-webkit-scrollbar-thumb:hover {
       background: #94a3b8;
     }
+    /* JMc - 2026-12-17 - Configured hardened print stylesheets and font scaling for crisp PDF exports */
+    @page {
+      size: letter portrait;
+      margin: 0.5in 0.5in;
+    }
+    @media print {
+      html {
+        font-size: 13px !important;
+      }
+      body {
+        font-size: 9.5pt !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      header {
+        position: static !important;
+        box-shadow: none !important;
+        border-bottom: 2px solid #0073e6 !important;
+        padding-top: 0 !important;
+        padding-bottom: 6px !important;
+        margin-bottom: 8px !important;
+      }
+      main {
+        padding-top: 6px !important;
+        padding-bottom: 6px !important;
+        max-width: 100% !important;
+      }
+      .max-w-7xl {
+        max-width: 100% !important;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+      }
+      .bg-white,
+      .rounded-xl,
+      .border,
+      table,
+      tr,
+      .grid {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+      }
+      * {
+        box-shadow: none !important;
+        text-shadow: none !important;
+        animation: none !important;
+        transition: none !important;
+      }
+      .border {
+        border-color: #cbd5e1 !important;
+      }
+      .gap-6 {
+        gap: 12px !important;
+      }
+      .gap-4 {
+        gap: 8px !important;
+      }
+      .p-5, .p-6 {
+        padding: 12px !important;
+      }
+      .py-6 {
+        padding-top: 6px !important;
+        padding-bottom: 6px !important;
+      }
+      .space-y-6 > :not([hidden]) ~ :not([hidden]) {
+        margin-top: 10px !important;
+        margin-bottom: 0 !important;
+      }
+      #root {
+        width: 100% !important;
+        max-width: 100% !important;
+        overflow: visible !important;
+      }
+      input, select {
+        border: 1px solid #cbd5e1 !important;
+        background: #f8fafc !important;
+        color: #0f172a !important;
+      }
+    }
   </style>
 </head>
-<body class="min-h-screen bg-[#f8fafc] text-slate-900 antialiased selection:bg-blue-600 selection:text-white custom-scroll">
-  <div id="root"></div>
+<body class="min-h-screen bg-[#f8fafc] text-slate-900 antialiased selection:bg-blue-600 selection:text-white custom-scroll flex flex-col">
+  <div id="root" class="flex-grow flex flex-col"></div>
 
   <script type="text/babel">
-    const { useState, useMemo } = React;
+    const { useState, useMemo, useEffect } = React;
 
-    // JMc - 11-21-26 - Pure React SVG icon component (eliminates DOM-mutation reconciliation crashes from Lucide)
+    // Pure React SVG Icon Component
     function Icon({ name, className = "w-4 h-4" }) {
       switch (name) {
         case 'check':
@@ -178,68 +272,92 @@
               <polyline points="2 12 12 17 22 12"></polyline>
             </svg>
           );
+        case 'sliders':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="4" y1="21" x2="4" y2="14"></line>
+              <line x1="4" y1="10" x2="4" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="12"></line>
+              <line x1="12" y1="8" x2="12" y2="3"></line>
+              <line x1="20" y1="21" x2="20" y2="16"></line>
+              <line x1="20" y1="12" x2="20" y2="3"></line>
+              <line x1="1" y1="14" x2="7" y2="14"></line>
+              <line x1="9" y1="8" x2="15" y2="8"></line>
+              <line x1="17" y1="16" x2="23" y2="16"></line>
+            </svg>
+          );
+        case 'server':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect width="20" height="8" x="2" y="2" rx="2" ry="2"></rect>
+              <rect width="20" height="8" x="2" y="14" rx="2" ry="2"></rect>
+              <line x1="6" x2="6.01" y1="6" y2="6"></line>
+              <line x1="6" x2="6.01" y1="18" y2="18"></line>
+            </svg>
+          );
+        case 'cloud':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path>
+            </svg>
+          );
         default:
           return null;
       }
     }
 
-    // JMc - 11-23-26 - Field Discovery & Technical Parameter Reference Guides
-    const PARAMETER_GUIDES = {
-      seats: {
-        id: "seats",
-        label: "1. Licensed ZIA User Seats",
-        expected: "Total count of licensed Zscaler Internet Access (ZIA) user seats. The ZIA Traffic Capture for NDR SKU requires a mandatory 1:1 seat match with the active ZIA tenant.",
-        source: "ZIA Admin Portal (Administration > Company Profile > User Seats), Salesforce/CPQ contract, or official customer ZIA Order Form.",
-        impact: "Generates the baseline pooled capture quota: 4 GB/user/month (e.g. 5,000 seats = 20,000 GB/month included tenant pool)."
+    // Defined official 3 PM Deployment Topologies with associated reduction multipliers
+    const TOPOLOGY_OPTIONS = [
+      {
+        id: "cloud_dc",
+        name: "Cloud DC Only (50% Multiplier)",
+        shortName: "Cloud DC Only",
+        multiplier: 0.50,
+        badge: "50% Multiplier",
+        desc: "All traffic processed via Zscaler Cloud Data Centers. 64 MB flow cutoff drops 50% of remaining extra wire volume.",
+        formulaDesc: "Eligible Extra GB × 50% = Extra GB SKU"
       },
-      egress: {
-        id: "egress",
-        label: "2. Raw Daily Egress Volume (GB/day)",
-        expected: "Average uncompressed total daily outbound network traffic traversing the customer's proxy/firewall perimeter before policy filtering.",
-        source: "ZIA Web Insights (Analytics > Web Insights > Bandwidth tab), perimeter NGFW egress reports (Palo Alto Networks, Fortinet, Check Point), or NetFlow/IPFIX telemetry.",
-        impact: "Multiplied by 30 days to establish the gross raw wire volume before capture policy scoping and flow truncation."
+      {
+        id: "hybrid_pzen",
+        name: "Cloud DC + PZEN (30% Multiplier)",
+        shortName: "Cloud DC + PZEN",
+        multiplier: 0.30,
+        badge: "30% Multiplier",
+        desc: "Hybrid deployment. Local PZEN traffic stays on customer hardware and is subtracted; 64 MB cloud cutoff reduces extra GB to 30%.",
+        formulaDesc: "Eligible Extra GB × 30% = Extra GB SKU"
       },
-      scope: {
-        id: "scope",
-        label: "3. Traffic Selected for Capture (% of Total Network)",
-        expected: "The percentage of total network traffic the customer actually wants to record into PCAP files (e.g. critical servers, high-risk users, or specific subnets).",
-        source: "Customer Security/Network team. Standard benchmarks: 15% for critical servers/DMZs only, 50% for standard security policy (excludes trusted CDNs and cloud backups), 100% for full wire capture.",
-        impact: "Controls how much traffic gets sent to the recorder. Untargeted traffic is bypassed with zero storage cost."
-      },
-      truncation: {
-        id: "truncation",
-        label: "4. Large Stream Discount (64 MB Flow Ceiling)",
-        expected: "How much data is dropped because Zscaler automatically stops recording any single file or connection after 64 MB. This eliminates huge video streams, ISOs, and cloud backups while saving complete forensic headers.",
-        source: "Network reports or the standard enterprise 65% default baseline.",
-        impact: "Dramatically reduces data storage volume and prevents customers from overpaying for bulk file transfers."
-      },
-      retention: {
-        id: "retention",
-        label: "5. Storage Retention Window (Days)",
-        expected: "The number of days captured PCAPNG chunks reside in customer cloud object storage (AWS S3 or Azure Blob) before rotation or automated deletion.",
-        source: "Customer SOC incident response SLAs and NDR vendor ingestion buffer requirements (standard is 14 days, range 1-90 days).",
-        impact: "Multiplied by daily PCAPNG ingest to calculate hot storage footprint (GB/TB) and cloud infrastructure billing consumption."
-      },
-      ecosystem: {
-        id: "ecosystem",
-        label: "6. Ecosystem Destinations (Cloud & NDR)",
-        expected: "Customer's designated cloud storage bucket (AWS S3 with SSE-KMS/SSE-C or Azure Blob) and consuming NDR engine (Vectra AI, Corelight, Darktrace, Gigamon, etc.).",
-        source: "Enterprise Cloud Infrastructure & Security Operations teams.",
-        impact: "Governs IAM bucket write permissions, KMS encryption policies, and Layer 2 synthetic header framing in PCAPNG files."
+      {
+        id: "only_pzen",
+        name: "Only PZEN / 100% On-Prem (0% Extra GB)",
+        shortName: "Only PZEN",
+        multiplier: 0.00,
+        badge: "0% Add-On ($0)",
+        desc: "100% On-Premises Private Service Edge. Traffic stays on customer hardware. Base SKU covers tenant with 0 Extra GB SKU needed.",
+        formulaDesc: "Base SKU Only (0 Extra GB SKU Needed)"
       }
-    };
+    ];
 
-    // JMc - 11-20-26 - Immutable PCAP 3.0 architectural constants dictated by Zscaler Service Edge shared memory
+    // Configured cloud object storage destinations and cost models
+    const STORAGE_TARGETS = [
+      { id: "s3_std", name: "AWS S3 Standard ($0.023/GB/mo)", rate: 0.023 },
+      { id: "s3_ia", name: "AWS S3 Standard-IA ($0.0125/GB/mo)", rate: 0.0125 },
+      { id: "azure_hot", name: "Azure Blob Hot ($0.018/GB/mo)", rate: 0.018 },
+      { id: "azure_cool", name: "Azure Blob Cool ($0.010/GB/mo)", rate: 0.010 },
+      { id: "gcp_std", name: "Google Cloud Standard ($0.020/GB/mo)", rate: 0.020 },
+      { id: "splunk_ndr", name: "Splunk / Cloud SIEM Ingest (~$0.15/GB)", rate: 0.150 }
+    ];
+
+    // Defined immutable architectural constants (8 GB/user/month base pool)
     const CONSTANTS = {
       MAX_FLOW_DEPTH_MB: 64,        // Maximum captured data per TCP/UDP connection before closing tap
       MAX_FILE_CHUNK_MB: 32,        // Maximum PCAPNG file chunk size flushed from shared memory
       MAX_BUFFER_TIMEOUT_MIN: 5,    // Maximum idle timer in minutes before flushing incomplete chunk
       MAX_FIFO_QUEUE_FILES: 3,      // Maximum in-memory FIFO buffer queue per tenant (0 local disk)
-      BASE_POOL_GB_PER_USER: 4,     // Monthly tenant-pooled capture quota in GB per licensed seat
+      BASE_POOL_GB_PER_USER: 8,     // Monthly tenant-pooled capture quota in GB per licensed seat
       BILLING_CYCLE_DAYS: 30        // Standard monthly billing cycle multiplier
     };
 
-    // JMc - 11-22-26 - Numeric formatter utility
+    // Numeric Formatter
     const formatNum = (num, decimals = 0) => {
       if (num === undefined || num === null || isNaN(num)) return '0';
       return Number(num).toLocaleString('en-US', {
@@ -248,14 +366,60 @@
       });
     };
 
-    // JMc - 11-24-26 - Contextual Parameter Help Popover Component
+    // Updated field discovery telemetry maps with Maestro and ZIA Web Insights exact paths
+    const PARAMETER_GUIDES = {
+      seats: {
+        id: "seats",
+        label: "1. Licensed ZIA User Seats",
+        expected: "Total count of licensed Zscaler Internet Access (ZIA) user seats with ZCC. The ZIA Traffic Capture for NDR SKU requires a mandatory 1:1 seat match with the active ZIA tenant.",
+        source: "ZIA Admin Portal (Administration > Company Profile > User Seats), Salesforce CPQ contract, or official ZIA Order Form.",
+        impact: "Generates the baseline pooled capture quota: 8 GB/user/month (e.g. 5,000 seats = 40,000 GB / ~39.1 TB/month included tenant pool)."
+      },
+      authUsage: {
+        id: "authUsage",
+        label: "2. Gross Authenticated ZCC Usage (GB/user/month)",
+        expected: "Average monthly outbound network traffic generated strictly by authenticated Zscaler Client Connector (ZCC) endpoints per user. Unauthenticated traffic, GRE tunnels, and guest Wi-Fi must NOT be included.",
+        source: "Maestro > Account Explorer > Traffic > ZIA Auth (or ZIA Web Insights > Bandwidth tab filtered by Authenticated Users).",
+        impact: "Establishes gross authenticated baseline before deducting the 8 GB included SLA quota."
+      },
+      streaming: {
+        id: "streaming",
+        label: "3. Streaming Media Bypass Deduction (GB/user/month)",
+        expected: "Volume of non-essential streaming audio/video protocols (YouTube, Netflix, Spotify, Vimeo, etc.) bypassed from capture policy to preserve forensic fidelity and eliminate waste.",
+        source: "ZIA Admin Portal > Analytics > Web Insights > Bandwidth > Filter: Network Application Category = Streaming Media (Past 30 Days).",
+        impact: "Directly subtracted from the net baseline overage before applying the topology reduction factor."
+      },
+      topology: {
+        id: "topology",
+        label: "4. Deployment Architecture & Topology",
+        expected: "Customer infrastructure deployment model: 100% Cloud Service Edge (50% factor), Hybrid Cloud + On-Prem PZEN (30% factor), or 100% Dedicated PZEN (0% Extra GB).",
+        source: "Customer Architecture HLD or ZIA Admin Portal (Administration > Service Edges / Virtual ZENs).",
+        impact: "Applies the 64 MB flow cutoff discount and local customer hardware offload multiplier to determine final Extra GB Add-On SKU quantity."
+      },
+      retention: {
+        id: "retention",
+        label: "5. Storage Retention Window (Days)",
+        expected: "The number of days captured PCAPNG chunks reside in customer cloud object storage (AWS S3, Azure Blob, or GCS). 0 days represents ephemeral immediate NDR stream; 14-365 days represents forensic compliance archive.",
+        source: "Customer SOC incident response SLAs and NDR vendor ingestion buffer requirements.",
+        impact: "Multiplied by daily PCAPNG ingest to calculate hot storage footprint (GB/TB) and cloud infrastructure billing consumption."
+      },
+      ecosystem: {
+        id: "ecosystem",
+        label: "6. Ecosystem Destinations (Cloud & NDR)",
+        expected: "Customer designated cloud storage bucket (AWS S3 with SSE-KMS/SSE-C, Azure Blob, or GCS) and consuming NDR analytics engine (Vectra AI, Corelight, Darktrace, Gigamon, Splunk / SIEM).",
+        source: "Enterprise Cloud Infrastructure & Security Operations teams.",
+        impact: "Governs IAM bucket write permissions, KMS encryption policies, and Layer 2 synthetic header framing in PCAPNG files."
+      }
+    };
+
+    // Contextual Help Popover Component
     function HelpCard({ guide, onClose }) {
       if (!guide) return null;
       return (
-        <div className="bg-blue-50/90 border border-blue-200 rounded-lg p-3.5 space-y-2 text-sm text-slate-800 animate-fade-in shadow-2xs my-2">
-          <div className="flex items-center justify-between border-b border-blue-200/80 pb-1.5">
-            <div className="flex items-center space-x-1.5 text-blue-900 font-bold text-sm">
-              <Icon name="info" className="w-4 h-4 text-blue-700 shrink-0" />
+        <div className="bg-blue-50/95 border border-blue-200 rounded-lg p-3 space-y-1.5 text-xs text-slate-800 animate-fade-in shadow-2xs my-1.5">
+          <div className="flex items-center justify-between border-b border-blue-200/80 pb-1">
+            <div className="flex items-center space-x-1.5 text-blue-900 font-bold text-xs">
+              <Icon name="info" className="w-3.5 h-3.5 text-blue-700 shrink-0" />
               <span>{guide.label} - Discovery Guidance</span>
             </div>
             <button
@@ -264,21 +428,21 @@
               className="text-slate-400 hover:text-slate-700 p-0.5 rounded transition"
               title="Close guidance"
             >
-              <Icon name="x" className="w-4 h-4" />
+              <Icon name="x" className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          <div className="space-y-1.5 leading-relaxed">
+          <div className="space-y-1 leading-relaxed">
             <div>
-              <span className="font-semibold text-blue-950">What's Expected: </span>
+              <strong className="text-blue-950 font-semibold">What's Expected: </strong>
               <span className="text-slate-700">{guide.expected}</span>
             </div>
             <div>
-              <span className="font-semibold text-blue-950">Where to Get Data: </span>
-              <span className="text-slate-800 font-mono text-sm bg-white px-2 py-0.5 rounded border border-blue-200 inline-block mt-0.5">{guide.source}</span>
+              <strong className="text-blue-950 font-semibold">Where to Get Data: </strong>
+              <span className="text-slate-800 font-mono text-[11px] bg-white px-1.5 py-0.5 rounded border border-blue-200 inline-block mt-0.5">{guide.source}</span>
             </div>
             <div>
-              <span className="font-semibold text-blue-950">Architectural Impact: </span>
+              <strong className="text-blue-950 font-semibold">Sizing Impact: </strong>
               <span className="text-slate-700">{guide.impact}</span>
             </div>
           </div>
@@ -286,19 +450,19 @@
       );
     }
 
-    // JMc - 12-01-26 - Comprehensive Field Discovery & Help Manual Modal
-    function HelpModal({ isOpen, onClose, initialTab = 'purpose' }) {
+    // Comprehensive User Guide & PM Architecture Manual Modal
+    function HelpModal({ isOpen, onClose }) {
       if (!isOpen) return null;
-      const [activeTab, setActiveTab] = React.useState(initialTab);
+      const [activeTab, setActiveTab] = React.useState('pm_formula');
 
       return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fade-in no-print">
           <div className="bg-white rounded-xl shadow-2xl border border-slate-200 max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden">
             {/* Modal Header */}
             <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
               <div className="flex items-center space-x-2.5 text-slate-900">
                 <Icon name="book-open" className="w-4 h-4 text-blue-600" />
-                <h3 className="text-base font-bold tracking-tight">PCAP 3.0 Calculator - User Guide & Architecture Manual</h3>
+                <h3 className="text-base font-bold tracking-tight">PCAP 3.0 Calculator - PM Sizing Specification & Architecture Manual</h3>
               </div>
               <button
                 onClick={onClose}
@@ -310,220 +474,205 @@
             </div>
 
             {/* Navigation Tabs */}
-            <div className="flex border-b border-slate-200 bg-slate-100/70 px-5 pt-2 space-x-2 text-sm font-medium">
+            <div className="flex border-b border-slate-200 bg-slate-100/70 px-5 pt-2 space-x-2 text-sm font-medium overflow-x-auto custom-scroll">
               <button
-                onClick={() => setActiveTab('purpose')}
-                className={`pb-2.5 px-3 border-b-2 transition flex items-center space-x-1.5 ${
-                  activeTab === 'purpose'
+                onClick={() => setActiveTab('pm_formula')}
+                className={`pb-2.5 px-3 border-b-2 transition whitespace-nowrap flex items-center space-x-1.5 ${
+                  activeTab === 'pm_formula'
                     ? 'border-blue-600 text-blue-700 font-bold bg-white rounded-t-md border-t border-x border-b-transparent shadow-2xs'
                     : 'border-transparent text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <Icon name="shield" className="w-3.5 h-3.5" />
-                <span>Purpose of the Calculator</span>
+                <Icon name="sliders" className="w-3.5 h-3.5" />
+                <span>The PM Sizing Formula</span>
               </button>
               <button
-                onClick={() => setActiveTab('method')}
-                className={`pb-2.5 px-3 border-b-2 transition flex items-center space-x-1.5 ${
-                  activeTab === 'method'
+                onClick={() => setActiveTab('topologies')}
+                className={`pb-2.5 px-3 border-b-2 transition whitespace-nowrap flex items-center space-x-1.5 ${
+                  activeTab === 'topologies'
                     ? 'border-blue-600 text-blue-700 font-bold bg-white rounded-t-md border-t border-x border-b-transparent shadow-2xs'
                     : 'border-transparent text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <Icon name="layers" className="w-3.5 h-3.5" />
-                <span>The Method Behind the Madness</span>
+                <span>3 Topologies & 64MB Cutoff</span>
               </button>
               <button
-                onClick={() => setActiveTab('howto')}
-                className={`pb-2.5 px-3 border-b-2 transition flex items-center space-x-1.5 ${
-                  activeTab === 'howto'
-                    ? 'border-blue-600 text-blue-700 font-bold bg-white rounded-t-md border-t border-x border-b-transparent shadow-2xs'
-                    : 'border-transparent text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Icon name="info" className="w-3.5 h-3.5" />
-                <span>How to Use (Step-by-Step)</span>
-              </button>
-              <button
-                onClick={() => setActiveTab('telemetry')}
-                className={`pb-2.5 px-3 border-b-2 transition flex items-center space-x-1.5 ${
-                  activeTab === 'telemetry'
+                onClick={() => setActiveTab('maestro')}
+                className={`pb-2.5 px-3 border-b-2 transition whitespace-nowrap flex items-center space-x-1.5 ${
+                  activeTab === 'maestro'
                     ? 'border-blue-600 text-blue-700 font-bold bg-white rounded-t-md border-t border-x border-b-transparent shadow-2xs'
                     : 'border-transparent text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <Icon name="help-circle" className="w-3.5 h-3.5" />
-                <span>Discovery Field Guide</span>
+                <span>Maestro Discovery Guide</span>
+              </button>
+              <button
+                onClick={() => setActiveTab('unauth_policy')}
+                className={`pb-2.5 px-3 border-b-2 transition whitespace-nowrap flex items-center space-x-1.5 ${
+                  activeTab === 'unauth_policy'
+                    ? 'border-blue-600 text-blue-700 font-bold bg-white rounded-t-md border-t border-x border-b-transparent shadow-2xs'
+                    : 'border-transparent text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Icon name="alert-circle" className="w-3.5 h-3.5" />
+                <span>Unauth Traffic Policy</span>
               </button>
             </div>
 
             {/* Modal Body */}
             <div className="p-6 overflow-y-auto space-y-5 custom-scroll text-sm text-slate-700 leading-relaxed">
               
-              {/* TAB 1: PURPOSE */}
-              {activeTab === 'purpose' && (
+              {/* TAB 1: THE PM SIZING FORMULA */}
+              {activeTab === 'pm_formula' && (
                 <div className="space-y-4">
                   <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 space-y-2">
-                    <h4 className="font-bold text-blue-900 text-base">Why This Calculator Exists</h4>
+                    <h4 className="font-bold text-blue-900 text-base">Official Product Management Sizing Logic</h4>
                     <p className="text-slate-700 leading-relaxed">
-                      Zscaler PCAP 3.0 (Traffic Capture for NDR) introduces enterprise-wide packet capture across ZIA Service Edges. While simple in concept, quoting and deploying traffic capture creates two massive challenges for Solution Architects and Sales Engineers:
+                      Zscaler PCAP 3.0 (Traffic Capture for NDR) sizing is governed strictly by authenticated ZCC user traffic from managed devices. The core SKU (<code className="font-mono text-blue-700 bg-blue-100 px-1 py-0.5 rounded border border-blue-200 font-bold">ZIA_TRAFFIC_CAPTURE_ADVANCE</code>) includes an <strong>8 GB/user/month</strong> SLA baseline.
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                    <div className="border border-slate-200 rounded-lg p-4 bg-slate-50/60 space-y-2">
-                      <div className="flex items-center space-x-2 text-slate-900 font-bold">
-                        <Icon name="check-circle" className="w-4 h-4 text-emerald-600" />
-                        <span>1. Day-0 Deal Desk & CPQ Precision</span>
-                      </div>
-                      <p className="text-slate-600">
-                        Every licensed user under the core Advanced NDR SKU (<code className="font-mono text-blue-700 bg-blue-50 px-1 py-0.5 rounded border border-blue-200">ZIA_TRAFFIC_CAPTURE_ADVANCE</code>) includes a <strong>4 GB/user/month</strong> tenant pool. Without modeling policy scope and flow truncation, sales teams blindly guess whether a deal fits in the base pool or requires the add-on extra capacity SKU (<code className="font-mono text-amber-700 bg-amber-50 px-1 py-0.5 rounded border border-amber-200">ZIA-TRAFFIC-CAP-EXTRAGB-PRE</code>).
-                      </p>
-                    </div>
-
-                    <div className="border border-slate-200 rounded-lg p-4 bg-slate-50/60 space-y-2">
-                      <div className="flex items-center space-x-2 text-slate-900 font-bold">
-                        <Icon name="shield" className="w-4 h-4 text-blue-600" />
-                        <span>2. Customer Cloud Storage Sizing</span>
-                      </div>
-                      <p className="text-slate-600">
-                        Zscaler Service Edges stream PCAPNG chunks directly to the customer's AWS S3 or Azure Blob storage. Customer cloud architects must know their exact daily ingestion volume (GB/day), monthly hot storage footprint (TB), and retention rotation costs before signing the contract.
-                      </p>
-                    </div>
+                  <div className="bg-slate-900 text-slate-100 p-4 rounded-lg font-mono text-xs space-y-2">
+                    <div className="text-emerald-400 font-bold">// Official 4-Step Sizing Derivation:</div>
+                    <div className="text-slate-300"><strong>Step 1 (Base SLA):</strong> Net_Baseline = max(0, Gross_Auth_GB - 8 GB/user/mo)</div>
+                    <div className="text-slate-300"><strong>Step 2 (Streaming Media):</strong> Eligible_Extra_GB = max(0, Net_Baseline - Streaming_Media_GB/user/mo)</div>
+                    <div className="text-slate-300"><strong>Step 3 (Topology Multiplier):</strong> Extra_GB_per_User = Eligible_Extra_GB &times; Topology_Factor</div>
+                    <div className="pl-4 text-slate-400">• Cloud DC Only: Factor = 50% (due to 64 MB flow cutoff)</div>
+                    <div className="pl-4 text-slate-400">• Cloud DC + PZEN: Factor = 30% (PZEN on-prem offload + 64 MB cutoff)</div>
+                    <div className="pl-4 text-slate-400">• Only PZEN (100% On-Prem): Factor = 0% (Base SKU only, 0 Extra GB needed)</div>
+                    <div className="text-amber-300"><strong>Step 4 (CPQ BOM):</strong> Extra_GB_SKU_Qty = Extra_GB_per_User &times; Total_ZIA_Seats</div>
                   </div>
 
-                  <div className="border-l-4 border-blue-600 bg-slate-50 p-3.5 rounded-r-lg space-y-1 text-slate-700">
-                    <strong className="text-slate-900 font-semibold">The Core Value:</strong>
-                    <p>
-                      This calculator eliminates guessing by converting 5 fundamental customer discovery metrics into an exact, defensible Bill of Materials (BOM) and cloud storage sizing specification in under 30 seconds.
-                    </p>
+                  <div className="border border-slate-200 rounded-lg p-4 bg-slate-50 space-y-2">
+                    <h5 className="font-bold text-xs uppercase tracking-wider text-slate-900">Official Example Walkthrough (20 GB Gross Usage):</h5>
+                    <ul className="list-disc pl-5 space-y-1 text-xs text-slate-700">
+                      <li><strong>Gross Usage:</strong> 20 GB / user / month</li>
+                      <li><strong>Base SKU Inclusion:</strong> 20 GB - 8 GB = <strong>12 GB left</strong></li>
+                      <li><strong>Streaming Deduction:</strong> 12 GB - 2 GB (Streaming Category) = <strong>10 GB eligible extra</strong></li>
+                      <li><strong>Topology A (Cloud DC):</strong> 10 GB &times; 50% = <strong>5 Extra GB SKU / user / month</strong></li>
+                      <li><strong>Topology B (Cloud DC + PZEN):</strong> 10 GB &times; 30% = <strong>3 Extra GB SKU / user / month</strong></li>
+                      <li><strong>Topology C (Only PZEN):</strong> 100% on-premise hardware = <strong>0 Extra GB SKU needed</strong></li>
+                    </ul>
                   </div>
                 </div>
               )}
 
-              {/* TAB 2: METHODOLOGY */}
-              {activeTab === 'method' && (
+              {/* TAB 2: TOPOLOGIES & 64MB CUTOFF */}
+              {activeTab === 'topologies' && (
                 <div className="space-y-4">
-                  <div className="space-y-1">
-                    <h4 className="font-bold text-slate-900 text-base">The Method Behind the Madness</h4>
+                  <div className="space-y-2">
+                    <h4 className="font-bold text-slate-900 text-base">Why 50%, 30%, and 0% Multipliers Are Applied</h4>
                     <p className="text-slate-600">
-                      Standard firewall throughput numbers drastically overestimate PCAP storage because they ignore how Zscaler Service Edges capture and buffer network traffic in shared memory:
+                      Standard packet recording captures every byte of bulk file downloads, ISOs, and video streams. Zscaler PCAP 3.0 eliminates this waste via its <strong>64 MB Depth Ceiling</strong> and local customer hardware offloading:
                     </p>
                   </div>
 
-                  <div className="space-y-3">
-                    <div className="border border-slate-200 rounded-lg p-3.5 bg-slate-50/60 space-y-1.5">
-                      <h5 className="font-bold text-blue-900 text-sm">1. 64 MB Flow Depth Clamp (Elephant Flow Elimination)</h5>
-                      <p className="text-slate-700 leading-relaxed">
-                        For any individual TCP or UDP flow, the Service Edge capture tap closes automatically after <strong>64 MB</strong> of data. This preserves 100% of the forensic threat detection context (TLS handshakes, certificate chains, HTTP headers, DNS lookups, and early payload behavioral indicators) while completely dropping trailing multi-gigabyte streams (video conferences, OS ISO downloads, routine file backups) that would otherwise flood NDR storage without adding security value.
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                    <div className="border border-blue-200 rounded-lg p-3.5 bg-blue-50/50 space-y-1.5">
+                      <div className="font-bold text-blue-900 text-xs flex items-center space-x-1.5">
+                        <Icon name="cloud" className="w-3.5 h-3.5 text-blue-600" />
+                        <span>Cloud DC Only (50%)</span>
+                      </div>
+                      <p className="text-slate-600 text-xs">
+                        Traffic traverses Zscaler Cloud Data Centers. The 64 MB flow cutoff automatically terminates packet capture after 64 MB per connection, eliminating elephant flows and cutting remaining extra volume in half (<strong>50%</strong>).
                       </p>
                     </div>
 
-                    <div className="border border-slate-200 rounded-lg p-3.5 bg-slate-50/60 space-y-1.5">
-                      <h5 className="font-bold text-blue-900 text-sm">2. Zero Local Disk & In-Memory FIFO Chunking</h5>
-                      <p className="text-slate-700 leading-relaxed">
-                        Public and Private Service Edges run diskless. PCAPNG files are assembled directly in shared memory. Files are capped at <strong>32 MB</strong> per chunk and automatically flushed after <strong>5 minutes</strong> of idle inactivity. The edge maintains an in-memory queue of up to 3 chunks per tenant before streaming via HTTPS multipart upload to customer cloud storage.
+                    <div className="border border-indigo-200 rounded-lg p-3.5 bg-indigo-50/50 space-y-1.5">
+                      <div className="font-bold text-indigo-900 text-xs flex items-center space-x-1.5">
+                        <Icon name="server" className="w-3.5 h-3.5 text-indigo-600" />
+                        <span>Cloud DC + PZEN (30%)</span>
+                      </div>
+                      <p className="text-slate-600 text-xs">
+                        Hybrid deployment. Local PZEN traffic is processed directly on the customer's hardware and never traverses Zscaler Cloud DCs. Combined with the 64 MB cloud cutoff, billable extra volume drops to <strong>30%</strong>.
                       </p>
                     </div>
 
-                    <div className="border border-slate-200 rounded-lg p-3.5 bg-slate-50/60 space-y-1.5">
-                      <h5 className="font-bold text-blue-900 text-sm">3. Memory vs. Cloud Object Storage Reality</h5>
-                      <p className="text-slate-700 leading-relaxed">
-                        Local OS filesystem block allocation (e.g. 4 KB cluster slack) doesn't apply to cloud object storage. AWS S3 and Azure Blob bill strictly on raw payload bytes and PUT API requests. The binary PCAPNG file header overhead is only ~300 bytes per 32 MB chunk (roughly <strong>0.0009%</strong> overhead), making memory sizing directly equal to cloud storage footprint.
+                    <div className="border border-emerald-200 rounded-lg p-3.5 bg-emerald-50/50 space-y-1.5">
+                      <div className="font-bold text-emerald-900 text-xs flex items-center space-x-1.5">
+                        <Icon name="check-circle" className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Only PZEN (0% Extra)</span>
+                      </div>
+                      <p className="text-slate-600 text-xs">
+                        100% on-premises Private Service Edge. All traffic is processed on customer hardware with zero cloud capture infrastructure consumption. Base SKU covers the tenant with <strong>0 Extra GB add-on SKUs</strong>.
                       </p>
                     </div>
+                  </div>
 
-                    <div className="border border-slate-200 rounded-lg p-3.5 bg-slate-50/60 space-y-1.5">
-                      <h5 className="font-bold text-blue-900 text-sm">4. Tenant-Wide Pooled Quota Standard</h5>
-                      <p className="text-slate-700 leading-relaxed">
-                        The 4 GB/user/month quota is pooled at the tenant organization level (e.g., 5,000 users = 20,000 GB/month pool). High-bandwidth engineering workstations and lightweight mobile users balance each other out across the enterprise.
-                      </p>
+                  <div className="border border-slate-200 rounded-lg p-4 bg-slate-50 space-y-2 text-xs">
+                    <h5 className="font-bold uppercase tracking-wider text-slate-800">Immutable Service Edge RAM Buffer Architecture</h5>
+                    <div className="grid grid-cols-2 gap-2 text-slate-700">
+                      <div>• <strong>Flow Depth:</strong> 64 MB per TCP/UDP session</div>
+                      <div>• <strong>Chunk Flush:</strong> 32 MB to customer cloud bucket</div>
+                      <div>• <strong>RAM Queue:</strong> Max 3 chunks (96 MB) in RAM (0 disk)</div>
+                      <div>• <strong>Base SLA:</strong> 8 GB/user/month pooled per seat</div>
                     </div>
                   </div>
                 </div>
               )}
 
-              {/* TAB 3: HOW TO USE */}
-              {activeTab === 'howto' && (
+              {/* TAB 3: MAESTRO DISCOVERY GUIDE */}
+              {activeTab === 'maestro' && (
                 <div className="space-y-4">
-                  <div className="space-y-1">
-                    <h4 className="font-bold text-slate-900 text-base">How to Use the Calculator in the Field</h4>
+                  <div className="space-y-2">
+                    <h4 className="font-bold text-slate-900 text-base">Where to Extract Authenticated Telemetry</h4>
                     <p className="text-slate-600">
-                      Follow these six steps during customer discovery to build an accurate BOM and storage estimate:
-                    </p>
-                  </div>
-
-                  <div className="space-y-3">
-                    <div className="flex space-x-3 items-start border border-slate-200 rounded-lg p-3 bg-slate-50/50">
-                      <span className="w-6 h-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">1</span>
-                      <div>
-                        <strong className="text-slate-900 font-semibold">Enter Licensed ZIA User Seats:</strong>
-                        <p className="text-slate-600 mt-0.5">Enter the customer's total ZIA user count from their CPQ order form or ZIA Admin Portal. The NDR capture SKU requires a mandatory 1:1 seat match.</p>
-                      </div>
-                    </div>
-
-                    <div className="flex space-x-3 items-start border border-slate-200 rounded-lg p-3 bg-slate-50/50">
-                      <span className="w-6 h-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">2</span>
-                      <div>
-                        <strong className="text-slate-900 font-semibold">Input Daily Raw Egress (GB/day):</strong>
-                        <p className="text-slate-600 mt-0.5">Collect the customer's outbound traffic volume from ZIA Web Insights (Bandwidth tab) or perimeter firewall egress reports.</p>
-                      </div>
-                    </div>
-
-                    <div className="flex space-x-3 items-start border border-slate-200 rounded-lg p-3 bg-slate-50/50">
-                      <span className="w-6 h-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">3</span>
-                      <div>
-                        <strong className="text-slate-900 font-semibold">Set Control Capture Policy Scope (%):</strong>
-                        <p className="text-slate-600 mt-0.5">Determine what percentage of wire traffic is targeted for NDR capture. Presets: 15% (Crown Jewel Subnets), 50% (Targeted NDR Policy), 100% (Full Wire).</p>
-                      </div>
-                    </div>
-
-                    <div className="flex space-x-3 items-start border border-slate-200 rounded-lg p-3 bg-slate-50/50">
-                      <span className="w-6 h-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">4</span>
-                      <div>
-                        <strong className="text-slate-900 font-semibold">Adjust 64 MB Flow Truncation Discount (%):</strong>
-                        <p className="text-slate-600 mt-0.5">Use the default 65% Pareto baseline or adjust for transaction-heavy (20%) vs backup/ISO-heavy (80%) environments.</p>
-                      </div>
-                    </div>
-
-                    <div className="flex space-x-3 items-start border border-slate-200 rounded-lg p-3 bg-slate-50/50">
-                      <span className="w-6 h-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">5</span>
-                      <div>
-                        <strong className="text-slate-900 font-semibold">Select Storage Retention & Cloud Target:</strong>
-                        <p className="text-slate-600 mt-0.5">Choose the customer's cloud bucket destination (AWS S3 or Azure Blob) and retention window (typically 14 days) to calculate hot bucket footprint.</p>
-                      </div>
-                    </div>
-
-                    <div className="flex space-x-3 items-start border border-slate-200 rounded-lg p-3 bg-slate-50/50">
-                      <span className="w-6 h-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">6</span>
-                      <div>
-                        <strong className="text-slate-900 font-semibold">Review BOM Table & Export:</strong>
-                        <p className="text-slate-600 mt-0.5">Check Panel C for the official SKU quantities. Click <strong>Copy Brief</strong> for a dual-format clipboard payload. When pasted into rich-text applications (Google Docs, Microsoft Word, Outlook, Salesforce Rich Text, Confluence), it automatically renders a styled HTML document with full tables and blue headers; when pasted into Notepad or terminal, it defaults to clean plain text. Click <strong>Export CSV</strong> for spreadsheets.</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 4: FIELD TELEMETRY */}
-              {activeTab === 'telemetry' && (
-                <div className="space-y-3">
-                  <div className="space-y-1">
-                    <h4 className="font-bold text-slate-900 text-base">Customer Discovery & Telemetry Data Sources</h4>
-                    <p className="text-slate-600">
-                      Extract parameters from customer telemetry systems according to the authoritative sources below:
+                      To size accurately, Sales Engineers must pull authenticated traffic and streaming deductions from the authoritative systems below:
                     </p>
                   </div>
 
                   <div className="space-y-3 pt-1">
-                    {Object.values(PARAMETER_GUIDES).map((item) => (
-                      <div key={item.id} className="border border-slate-200 rounded-lg p-3.5 bg-slate-50/50 space-y-1.5">
-                        <h5 className="font-bold text-xs text-blue-900">{item.label}</h5>
-                        <div className="text-slate-700"><strong className="text-slate-900">What's Expected:</strong> {item.expected}</div>
-                        <div className="text-slate-700"><strong className="text-slate-900">Telemetry Source:</strong> <span className="font-mono text-sm bg-white px-1.5 py-0.5 rounded border border-slate-200">{item.source}</span></div>
-                        <div className="text-slate-700"><strong className="text-slate-900">Quota & Sizing Impact:</strong> {item.impact}</div>
+                    <div className="border border-blue-200 rounded-lg p-3.5 bg-blue-50/60 space-y-2">
+                      <div className="font-bold text-blue-950 text-xs flex items-center space-x-1.5">
+                        <Icon name="check-circle" className="w-4 h-4 text-blue-700" />
+                        <span>1. Authenticated ZCC Usage (Maestro Telemetry)</span>
                       </div>
-                    ))}
+                      <p className="text-xs text-slate-700">
+                        In Maestro, navigate to: <code className="font-mono bg-white px-1.5 py-0.5 rounded border border-blue-200 font-bold text-blue-900">Maestro &rarr; Account Explorer &rarr; Traffic &rarr; ZIA Auth</code>.
+                      </p>
+                      <p className="text-xs text-slate-600">
+                        This metric represents strictly authenticated user traffic across managed ZCC endpoints over the trailing 30-day window. Divide total monthly ZIA Auth GB by licensed user count to find <strong>GB / user / month</strong>.
+                      </p>
+                    </div>
+
+                    <div className="border border-slate-200 rounded-lg p-3.5 bg-slate-50 space-y-2">
+                      <div className="font-bold text-slate-900 text-xs flex items-center space-x-1.5">
+                        <Icon name="info" className="w-4 h-4 text-blue-600" />
+                        <span>2. Streaming Media Category Usage (ZIA Web Insights)</span>
+                      </div>
+                      <p className="text-xs text-slate-700">
+                        In the ZIA Admin Portal, navigate to: <code className="font-mono bg-white px-1.5 py-0.5 rounded border border-slate-200 font-bold text-slate-800">Analytics &rarr; Web Insights &rarr; Bandwidth &rarr; Filter: Network Application Category = Streaming Media (Past 30 Days)</code>.
+                      </p>
+                      <p className="text-xs text-slate-600">
+                        Divide the total monthly streaming bandwidth by licensed user seats to calculate the per-user deduction (standard enterprise baseline is <strong>2 GB / user / month</strong>).
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 4: UNAUTH TRAFFIC POLICY */}
+              {activeTab === 'unauth_policy' && (
+                <div className="space-y-4">
+                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 space-y-2 text-xs">
+                    <h4 className="font-bold text-amber-900 text-sm flex items-center space-x-1.5">
+                      <Icon name="alert-circle" className="w-4 h-4 text-amber-600" />
+                      <span>Mandatory PM Policy on Unauthenticated & All ZIA Traffic</span>
+                    </h4>
+                    <p className="text-slate-800 leading-relaxed font-medium">
+                      <strong>Do NOT advise or quote for All ZIA traffic and Unauthenticated traffic without prior Product Management approval.</strong>
+                    </p>
+                  </div>
+
+                  <div className="space-y-2 text-xs text-slate-700 leading-relaxed">
+                    <p>
+                      <strong>Why Unauthenticated Traffic is Excluded:</strong> Unauthenticated traffic encompasses raw GRE tunnels, IPsec site-to-site pipes, guest Wi-Fi, IoT networks, and server-to-server bulk transfers. These data streams lack user identity context and often contain massive sustained elephant flows that would distort user-pooled licensing.
+                    </p>
+                    <p>
+                      <strong>Escalation Path:</strong> If a customer explicitly demands packet capture across unauthenticated tunnels, guest networks, or site-level GRE egress, do not use the standard calculator. Submit the architectural topology and bandwidth telemetry directly to <strong>Abhishek Gupta (Product Management)</strong> for custom quoting review.
+                    </p>
                   </div>
                 </div>
               )}
@@ -544,7 +693,7 @@
       );
     }
 
-    // JMc - 12-03-26 - About Application Modal (Direct Gmail Webmail & Mailto Integration)
+    // Developer Contact & About Modal
     function AboutModal({ isOpen, onClose }) {
       const [copied, setCopied] = React.useState(false);
       if (!isOpen) return null;
@@ -562,7 +711,7 @@
       };
 
       return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fade-in no-print">
           <div className="bg-white rounded-xl shadow-2xl border border-slate-200 max-w-lg w-full overflow-hidden">
             {/* Modal Header */}
             <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
@@ -584,13 +733,13 @@
               <div className="border border-blue-100 bg-blue-50/60 rounded-lg p-3.5 space-y-1">
                 <div className="text-sm font-bold text-slate-900">Created by: James McCabe</div>
                 <div className="text-sm text-slate-700 font-medium">Federal Solutions Architect</div>
-                <div className="text-sm text-slate-600">Zscaler Government Solutions</div>
+                <div className="text-sm text-slate-600">Zscaler Government Solutions (jmccabe@zscaler.com)</div>
               </div>
 
               <div className="space-y-2.5">
-                <h4 className="font-bold text-slate-900 text-sm">Support, Questions & Feedback</h4>
-                <p className="text-slate-600">
-                  If you have questions, feedback, or need help with this calculator, reach out directly:
+                <h4 className="font-bold text-slate-900 text-sm">Specification & Formula Alignment</h4>
+                <p className="text-slate-600 text-xs">
+                  Aligned with official ZIA PCAP 3.0 Product Management directives (Abhishek Gupta) for authenticated ZCC traffic capture sizing, 8 GB SLA base quota pooling, streaming media deductions, and 3-tier topology multipliers.
                 </p>
                 <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2">
                   <div className="flex items-center justify-between">
@@ -638,15 +787,15 @@
                     className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg text-sm border border-slate-300 transition"
                     title="Copy email address to clipboard"
                   >
-                    <Icon name="clipboard" className="w-4 h-4" />
+                    <Icon name="copy" className="w-4 h-4" />
                     <span>{copied ? 'Copied!' : 'Copy Email'}</span>
                   </button>
                 </div>
               </div>
 
-              <div className="border-t border-slate-200 pt-3 text-sm text-slate-500 space-y-1">
+              <div className="border-t border-slate-200 pt-3 text-xs text-slate-500 space-y-1">
                 <div><strong>Engine Architecture:</strong> Standalone single-file HTML5 app (React 18 / Tailwind CSS).</div>
-                <div><strong>Security & Privacy:</strong> 100% Client-Side. Zero telemetry collection, zero external API calls, zero persistent cookies or customer data retention.</div>
+                <div><strong>Security & Privacy:</strong> 100% Client-Side. Zero telemetry collection, zero external API calls, zero customer data retention.</div>
               </div>
             </div>
 
@@ -664,16 +813,26 @@
       );
     }
 
+    // Main Application Root Component orchestrating PM 3-Topology Logic and CPQ BOM Output
     function App() {
-      // JMc - 11-20-26 - Reactive discovery input state variables
-      const [userCount, setUserCount] = useState(5000);
-      const [dailyEgressGb, setDailyEgressGb] = useState(2000);
-      const [policyScopePct, setPolicyScopePct] = useState(50);
-      const [truncationDiscountPct, setTruncationDiscountPct] = useState(65);
-      const [retentionDays, setRetentionDays] = useState(14);
-      const [cloudStorageDest, setCloudStorageDest] = useState('AWS S3 with SSE-KMS / SSE-C');
-      const [ndrPlatform, setNdrPlatform] = useState('Vectra AI');
+      // Contextual In-Line Help State
       const [activeHelp, setActiveHelp] = useState(null);
+
+      // Core PM Inputs
+      const [userSeats, setUserSeats] = useState(5000);
+      const [grossAuthGbPerUser, setGrossAuthGbPerUser] = useState(20);
+      const [streamingBypassGbPerUser, setStreamingBypassGbPerUser] = useState(2);
+      const [topologyId, setTopologyId] = useState("cloud_dc");
+      const [retentionDays, setRetentionDays] = useState(14);
+
+      // Advanced & Ecosystem Controls
+      const [isAdvanced, setIsAdvanced] = useState(false);
+      const [customPolicyScopePct, setCustomPolicyScopePct] = useState(100);
+      const [storageTargetId, setStorageTargetId] = useState("s3_std");
+      const [cloudStorageDest, setCloudStorageDest] = useState("AWS S3 with SSE-KMS / SSE-C");
+      const [ndrPlatform, setNdrPlatform] = useState("Vectra AI");
+
+      // Modal & Notification States
       const [showHelpModal, setShowHelpModal] = useState(false);
       const [showAboutModal, setShowAboutModal] = useState(false);
       const [copyStatus, setCopyStatus] = useState(false);
@@ -684,93 +843,131 @@
         setTimeout(() => setToastMsg(null), 3000);
       };
 
-      // JMc - 11-22-26 - Deterministic sizing engine math pipeline
+      // Deterministic mathematical calculation engine implementing Abhishek's exact PM formula
       const calcs = useMemo(() => {
-        const safeUsers = Math.max(1, Number(userCount) || 1);
-        const safeDailyEgress = Math.max(0, Number(dailyEgressGb) || 0);
-        const safePolicyPct = Math.min(100, Math.max(1, Number(policyScopePct) || 1));
-        const safeTruncPct = Math.min(90, Math.max(0, Number(truncationDiscountPct) || 0));
-        const safeRetention = Math.min(90, Math.max(1, Number(retentionDays) || 1));
+        const safeSeats = Math.max(1, Number(userSeats) || 1);
+        const safeGrossAuth = Math.max(0, Number(grossAuthGbPerUser) || 0);
+        const safeStreaming = Math.max(0, Number(streamingBypassGbPerUser) || 0);
+        const safeRetention = Math.min(365, Math.max(0, Number(retentionDays) || 0));
+        const safeScopePct = Math.min(100, Math.max(1, Number(customPolicyScopePct) || 100));
 
-        const basePoolGb = safeUsers * CONSTANTS.BASE_POOL_GB_PER_USER;
-        const monthlyRawGb = safeDailyEgress * CONSTANTS.BILLING_CYCLE_DAYS;
-        const scopedWireGb = monthlyRawGb * (safePolicyPct / 100);
-        const droppedElephantGb = scopedWireGb * (safeTruncPct / 100);
-        const actualPcapGb = scopedWireGb - droppedElephantGb;
-        const dailyPcapGb = actualPcapGb / CONSTANTS.BILLING_CYCLE_DAYS;
-        const estimatedMonthlyFiles = Math.ceil((actualPcapGb * 1024) / CONSTANTS.MAX_FILE_CHUNK_MB);
-        const poolUtilizationPct = basePoolGb > 0 ? (actualPcapGb / basePoolGb) * 100 : 0;
-        const overageGb = Math.max(0, Math.ceil(actualPcapGb - basePoolGb));
+        const selectedTopology = TOPOLOGY_OPTIONS.find(t => t.id === topologyId) || TOPOLOGY_OPTIONS[0];
+
+        // 1. Base Included Quota SLA (8 GB/user/month)
+        const baseQuotaPerUser = CONSTANTS.BASE_POOL_GB_PER_USER; // 8 GB
+        const totalBasePoolGb = safeSeats * baseQuotaPerUser;
+
+        // 2. Gross Authenticated Usage
+        const totalGrossAuthGb = safeSeats * safeGrossAuth;
+        const grossDailyAuthGb = totalGrossAuthGb / CONSTANTS.BILLING_CYCLE_DAYS;
+
+        // 3. Step 1: Net Baseline Overage
+        const netBaselinePerUser = Math.max(0, safeGrossAuth - baseQuotaPerUser);
+        const totalNetBaselineGb = netBaselinePerUser * safeSeats;
+
+        // 4. Step 2: Streaming Protocols Bypass Deduction
+        const eligibleExtraPerUser = Math.max(0, netBaselinePerUser - safeStreaming);
+        const totalEligibleExtraGb = eligibleExtraPerUser * safeSeats;
+
+        // 5. Step 3: Topology Multiplier (64MB Flow Cutoff + Edge Processing)
+        // Cloud DC = 50%, Cloud DC + PZEN = 30%, Only PZEN = 0%
+        const extraGbPerUser = eligibleExtraPerUser * selectedTopology.multiplier * (safeScopePct / 100);
+        const totalExtraGb = Math.ceil(extraGbPerUser * safeSeats);
+        const totalExtraTb = totalExtraGb / 1024;
+
+        // 6. Net Captured PCAPNG Ingestion (Volume arriving at customer bucket)
+        // If Only PZEN: 0 cloud storage egress (stays on customer hardware)
+        // If Cloud DC / Hybrid: Base consumed + Extra captured
+        const capturedIngestPerUser = topologyId === "only_pzen" 
+          ? 0 
+          : Math.min(safeGrossAuth, baseQuotaPerUser) + extraGbPerUser;
+        const totalActualPcapGb = topologyId === "only_pzen" 
+          ? 0 
+          : (capturedIngestPerUser * safeSeats);
+        const dailyPcapGb = totalActualPcapGb / CONSTANTS.BILLING_CYCLE_DAYS;
+        const estimatedMonthlyFiles = totalActualPcapGb > 0 
+          ? Math.ceil((totalActualPcapGb * 1024) / CONSTANTS.MAX_FILE_CHUNK_MB) 
+          : 0;
+
+        // 7. Base Pool Utilization
+        const poolUtilizationPct = totalBasePoolGb > 0 
+          ? ((totalActualPcapGb > 0 ? totalActualPcapGb : (Math.min(safeGrossAuth, baseQuotaPerUser) * safeSeats)) / totalBasePoolGb) * 100 
+          : 0;
+
+        // 8. Hot Storage Footprint & Cloud Cost
         const hotStorageGb = dailyPcapGb * safeRetention;
         const hotStorageTb = hotStorageGb / 1024;
-
-        const effectiveMultiplier = monthlyRawGb * (1 - safeTruncPct / 100);
-        const targetZeroOverageScopePct = effectiveMultiplier > 0 
-          ? Math.min(100, Math.max(1, Math.round((basePoolGb / effectiveMultiplier) * 100)))
-          : 100;
+        const rate = (STORAGE_TARGETS.find(t => t.id === storageTargetId)?.rate || 0.023);
+        const monthlyStorageCost = hotStorageGb * rate;
 
         return {
-          safeUsers,
-          safeDailyEgress,
-          safePolicyPct,
-          safeTruncPct,
+          safeSeats,
+          safeGrossAuth,
+          safeStreaming,
           safeRetention,
-          basePoolGb,
-          monthlyRawGb,
-          scopedWireGb,
-          droppedElephantGb,
-          actualPcapGb,
+          safeScopePct,
+          selectedTopology,
+          baseQuotaPerUser,
+          totalBasePoolGb,
+          totalGrossAuthGb,
+          grossDailyAuthGb,
+          netBaselinePerUser,
+          totalNetBaselineGb,
+          eligibleExtraPerUser,
+          totalEligibleExtraGb,
+          extraGbPerUser,
+          totalExtraGb,
+          totalExtraTb,
+          capturedIngestPerUser,
+          totalActualPcapGb,
           dailyPcapGb,
           estimatedMonthlyFiles,
           poolUtilizationPct,
-          overageGb,
           hotStorageGb,
           hotStorageTb,
-          targetZeroOverageScopePct
+          monthlyStorageCost
         };
-      }, [userCount, dailyEgressGb, policyScopePct, truncationDiscountPct, retentionDays]);
+      }, [userSeats, grossAuthGbPerUser, streamingBypassGbPerUser, topologyId, retentionDays, customPolicyScopePct, storageTargetId]);
 
-      // JMc - 11-26-26 - Dual-format clipboard generator (Rich HTML for Outlook/Gmail/Word + clean resilient plain-text without brittle ASCII borders)
+      // Dual-Format Clipboard Brief (Plaintext + Rich-Text HTML)
       const handleCopyClipboard = () => {
         const plainTextSummary = `ZSCALER PCAP 3.0 (TRAFFIC CAPTURE FOR NDR) - SIZING & BOM SPECIFICATION
 Date: ${new Date().toISOString().slice(0, 10)}
-Target NDR Platform:  ${ndrPlatform}
-Cloud Storage Target: ${cloudStorageDest}
+Target NDR Platform:   ${ndrPlatform}
+Cloud Storage Target:  ${cloudStorageDest}
+Deployment Topology:   ${calcs.selectedTopology.name}
 
-1. CUSTOMER DISCOVERY PARAMETERS
-• Licensed ZIA Seats:           ${formatNum(calcs.safeUsers)} seats
-• Daily Raw Egress Volume:      ${formatNum(calcs.safeDailyEgress, 1)} GB/day (${formatNum(calcs.monthlyRawGb, 0)} GB/month)
-• Control Policy Capture Scope: ${calcs.safePolicyPct}% of raw wire
-• 64 MB Flow Truncation Factor: ${calcs.safeTruncPct}% reduction (elephant flows >64 MB dropped)
-• Cloud Storage Retention:      ${calcs.safeRetention} Days
+1. CUSTOMER AUTHENTICATED TELEMETRY (MAESTRO & WEB INSIGHTS)
+• Licensed ZIA User Seats:       ${formatNum(calcs.safeSeats)} seats
+• Gross ZIA Authenticated Usage: ${formatNum(calcs.safeGrossAuth, 1)} GB/user/month (${formatNum(calcs.totalGrossAuthGb, 0)} GB/month total)
+• Streaming Protocol Deduction:  -${formatNum(calcs.safeStreaming, 1)} GB/user/month (Network App = Streaming Media)
+• Deployment Architecture:       ${calcs.selectedTopology.shortName} (${(calcs.selectedTopology.multiplier * 100).toFixed(0)}% Multiplier)
+• Cloud Storage Retention:       ${calcs.safeRetention === 0 ? '0 Days (Ephemeral NDR Passthrough)' : `${calcs.safeRetention} Days`}
 
-2. SIZING & INGESTION TELEMETRY
-• Included Tenant Base Pool:    ${formatNum(calcs.basePoolGb)} GB/month (4 GB/user/month)
-• Policy-Scoped Wire:           ${formatNum(calcs.scopedWireGb, 1)} GB/month
-• 64 MB Flow Truncated Bytes:   ${formatNum(calcs.droppedElephantGb, 1)} GB/month
-• Net Clamped PCAPNG Ingest:    ${formatNum(calcs.actualPcapGb, 1)} GB/month (${formatNum(calcs.dailyPcapGb, 2)} GB/day)
-• Base Pool Utilization:        ${calcs.poolUtilizationPct.toFixed(1)}%
-• Required Add-On Capacity:     ${formatNum(calcs.overageGb)} GB/month
-• Cloud Storage Footprint:      ${formatNum(calcs.hotStorageGb, 1)} GB (${calcs.hotStorageTb.toFixed(2)} TB)
-• Monthly Flushed 32MB Chunks:  ~${formatNum(calcs.estimatedMonthlyFiles)} files
+2. OFFICIAL PM SIZING FUNNEL (STEP-BY-STEP)
+• Included Base SLA Quota:       8.0 GB/user/month (${formatNum(calcs.totalBasePoolGb)} GB/month tenant pool)
+• Step 1 (Net Baseline):         ${formatNum(calcs.netBaselinePerUser, 1)} GB/user/month (Gross ${calcs.safeGrossAuth} GB - 8 GB Base)
+• Step 2 (After Streaming Cut):  ${formatNum(calcs.eligibleExtraPerUser, 1)} GB/user/month eligible extra usage
+• Step 3 (Topology Multiplier):  ${(calcs.selectedTopology.multiplier * 100).toFixed(0)}% applied (64MB Flow Cutoff & Edge offload)
+• Final Billable Extra GB:       ${calcs.extraGbPerUser.toFixed(2)} Extra GB/user/month (${formatNum(calcs.totalExtraGb)} Total Extra GB/mo)
 
-3. BILL OF MATERIALS (BOM)
+3. OFFICIAL BILL OF MATERIALS (BOM)
 [SKU 1] ZIA_TRAFFIC_CAPTURE_ADVANCE
 • Product:       ZIA Traffic Capture for NDR (PCAP 3.0)
-• Quantity:      ${formatNum(calcs.safeUsers)}
+• Quantity:      ${formatNum(calcs.safeSeats)}
 • Basis:         Annual Per-User (1:1 ZIA Seat Match)
-• Justification: Included ${formatNum(calcs.basePoolGb)} GB/month tenant pool (4 GB/user/month)
+• Justification: Includes ${formatNum(calcs.totalBasePoolGb)} GB/month tenant pool (8 GB/user/month SLA)
 
 [SKU 2] ZIA-TRAFFIC-CAP-EXTRAGB-PRE
 • Product:       ZIA Traffic Capture Extra Capacity Add-On
-• Quantity:      ${formatNum(calcs.overageGb)}
+• Quantity:      ${formatNum(calcs.totalExtraGb)} (${calcs.extraGbPerUser.toFixed(2)} GB/user/month)
 • Basis:         Monthly Pooled GB Add-On
-• Justification: ${calcs.overageGb > 0 ? `+${formatNum(calcs.overageGb)} GB/month required beyond tenant base pool` : '0 GB required (fits inside tenant base pool)'}
+• Justification: ${calcs.totalExtraGb > 0 ? `+${calcs.extraGbPerUser.toFixed(2)} GB/user/mo (+${formatNum(calcs.totalExtraGb)} GB/mo tenant) required based on ${calcs.selectedTopology.shortName}` : `0 GB required (${calcs.selectedTopology.id === 'only_pzen' ? '100% PZEN On-Premises' : 'Fits inside 8 GB/user Base SLA'})`}
 
-4. ARCHITECTURAL CAVEATS
-• Ingress Tap: Sits pre-policy and pre-SSL decryption; delivers raw wire TLS payload.
-• Packet Layer: Layer 3 IP capture with synthesized Layer 2 Ethernet headers in PCAPNG files.
-• Edge Buffering: 0 local disk storage; maximum in-memory FIFO queue is 3 chunks (32 MB each) before direct streaming to customer ${cloudStorageDest}.`;
+4. ARCHITECTURAL SIZING CAVEATS
+• Scope Boundary: Sized strictly for authenticated ZCC traffic from managed devices. Unauthenticated/GRE traffic excluded.
+• Flow Truncation: 64 MB ceiling terminates bulk data recording while preserving complete TLS/L7 forensic headers.
+• Edge Buffering: 0 local disk storage; maximum in-memory FIFO queue is 3 chunks (32 MB each) before direct streaming.`;
 
         const htmlSummary = `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f172a; max-width: 800px; line-height: 1.5; font-size: 13px;">
   <h2 style="color: #0073e6; margin-bottom: 4px; font-size: 16px; border-bottom: 2px solid #0073e6; padding-bottom: 6px;">
@@ -778,29 +975,26 @@ Cloud Storage Target: ${cloudStorageDest}
   </h2>
   <p style="color: #64748b; font-size: 12px; margin: 4px 0 12px 0;">
     <strong>Date:</strong> ${new Date().toISOString().slice(0, 10)} &nbsp;|&nbsp; 
-    <strong>Target NDR:</strong> ${ndrPlatform} &nbsp;|&nbsp; 
-    <strong>Cloud Target:</strong> ${cloudStorageDest}
+    <strong>Topology:</strong> ${calcs.selectedTopology.name} &nbsp;|&nbsp; 
+    <strong>Target NDR:</strong> ${ndrPlatform}
   </p>
 
-  <h3 style="color: #0f172a; font-size: 14px; margin: 12px 0 6px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px;">1. Customer Inputs (Left Panel)</h3>
+  <h3 style="color: #0f172a; font-size: 14px; margin: 12px 0 6px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px;">1. Authenticated Telemetry & Topology</h3>
   <ul style="margin: 4px 0 12px 0; padding-left: 18px; color: #334155;">
-    <li><strong>Licensed ZIA Seats:</strong> ${formatNum(calcs.safeUsers)} seats</li>
-    <li><strong>Daily Raw Egress Volume:</strong> ${formatNum(calcs.safeDailyEgress, 1)} GB/day (${formatNum(calcs.monthlyRawGb, 0)} GB/month)</li>
-    <li><strong>Control Policy Capture Scope:</strong> ${calcs.safePolicyPct}% of raw wire</li>
-    <li><strong>64 MB Flow Truncation Factor:</strong> ${calcs.safeTruncPct}% reduction (elephant flows >64 MB dropped)</li>
-    <li><strong>Cloud Storage Retention:</strong> ${calcs.safeRetention} Days</li>
+    <li><strong>Licensed ZIA Seats:</strong> ${formatNum(calcs.safeSeats)} seats (1:1 Tenant Match)</li>
+    <li><strong>Gross ZIA Authenticated Usage:</strong> ${formatNum(calcs.safeGrossAuth, 1)} GB/user/month (${formatNum(calcs.totalGrossAuthGb, 0)} GB/month total)</li>
+    <li><strong>Streaming Protocol Deduction:</strong> -${formatNum(calcs.safeStreaming, 1)} GB/user/month (Web Insights Streaming Media)</li>
+    <li><strong>Deployment Architecture:</strong> ${calcs.selectedTopology.shortName} (${(calcs.selectedTopology.multiplier * 100).toFixed(0)}% Multiplier)</li>
+    <li><strong>Cloud Storage Retention:</strong> ${calcs.safeRetention === 0 ? '0 Days (Ephemeral NDR Passthrough)' : `${calcs.safeRetention} Days`}</li>
   </ul>
 
-  <h3 style="color: #0f172a; font-size: 14px; margin: 12px 0 6px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px;">2. Sizing & Ingestion Telemetry</h3>
+  <h3 style="color: #0f172a; font-size: 14px; margin: 12px 0 6px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px;">2. Official PM Sizing Derivation</h3>
   <ul style="margin: 4px 0 12px 0; padding-left: 18px; color: #334155;">
-    <li><strong>Included Tenant Base Pool:</strong> ${formatNum(calcs.basePoolGb)} GB/month (4 GB/user/month)</li>
-    <li><strong>Policy-Scoped Wire:</strong> ${formatNum(calcs.scopedWireGb, 1)} GB/month</li>
-    <li><strong>64 MB Flow Truncated Bytes:</strong> ${formatNum(calcs.droppedElephantGb, 1)} GB/month</li>
-    <li><strong>Net Clamped PCAPNG Ingest:</strong> ${formatNum(calcs.actualPcapGb, 1)} GB/month (${formatNum(calcs.dailyPcapGb, 2)} GB/day)</li>
-    <li><strong>Base Pool Utilization:</strong> ${calcs.poolUtilizationPct.toFixed(1)}%</li>
-    <li><strong>Required Add-On Capacity:</strong> ${formatNum(calcs.overageGb)} GB/month</li>
-    <li><strong>Cloud Storage Footprint:</strong> ${formatNum(calcs.hotStorageGb, 1)} GB (${calcs.hotStorageTb.toFixed(2)} TB)</li>
-    <li><strong>Monthly Flushed 32MB Chunks:</strong> ~${formatNum(calcs.estimatedMonthlyFiles)} files</li>
+    <li><strong>Included Base SLA Quota:</strong> 8.0 GB/user/month (${formatNum(calcs.totalBasePoolGb)} GB/month tenant pool)</li>
+    <li><strong>Net Baseline Overage (Step 1):</strong> ${formatNum(calcs.netBaselinePerUser, 1)} GB/user/month</li>
+    <li><strong>Eligible Extra after Streaming (Step 2):</strong> ${formatNum(calcs.eligibleExtraPerUser, 1)} GB/user/month</li>
+    <li><strong>Topology Multiplier Applied (Step 3):</strong> ${(calcs.selectedTopology.multiplier * 100).toFixed(0)}% (64MB flow cutoff & edge offload)</li>
+    <li><strong>Calculated Extra Add-On (Step 4):</strong> <strong>${calcs.extraGbPerUser.toFixed(2)} Extra GB / user / month</strong> (${formatNum(calcs.totalExtraGb)} Total GB/mo)</li>
   </ul>
 
   <h3 style="color: #0f172a; font-size: 14px; margin: 12px 0 6px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px;">3. Official Bill of Materials (BOM)</h3>
@@ -818,25 +1012,25 @@ Cloud Storage Target: ${cloudStorageDest}
       <tr style="border-bottom: 1px solid #e2e8f0;">
         <td style="padding: 6px 8px; border: 1px solid #e2e8f0; font-family: monospace; font-weight: bold; color: #005bb5;">ZIA_TRAFFIC_CAPTURE_ADVANCE</td>
         <td style="padding: 6px 8px; border: 1px solid #e2e8f0;">ZIA Traffic Capture for NDR (PCAP 3.0)</td>
-        <td style="padding: 6px 8px; border: 1px solid #e2e8f0; text-align: right; font-weight: bold;">${formatNum(calcs.safeUsers)}</td>
+        <td style="padding: 6px 8px; border: 1px solid #e2e8f0; text-align: right; font-weight: bold;">${formatNum(calcs.safeSeats)}</td>
         <td style="padding: 6px 8px; border: 1px solid #e2e8f0;">Annual Per-User (1:1 ZIA Match)</td>
-        <td style="padding: 6px 8px; border: 1px solid #e2e8f0;">Included ${formatNum(calcs.basePoolGb)} GB/mo pool (${CONSTANTS.BASE_POOL_GB_PER_USER} GB/seat)</td>
+        <td style="padding: 6px 8px; border: 1px solid #e2e8f0;">Included ${formatNum(calcs.totalBasePoolGb)} GB/mo pool (${CONSTANTS.BASE_POOL_GB_PER_USER} GB/seat)</td>
       </tr>
       <tr style="border-bottom: 1px solid #e2e8f0; background-color: #f8fafc;">
         <td style="padding: 6px 8px; border: 1px solid #e2e8f0; font-family: monospace; font-weight: bold; color: #005bb5;">ZIA-TRAFFIC-CAP-EXTRAGB-PRE</td>
         <td style="padding: 6px 8px; border: 1px solid #e2e8f0;">ZIA Traffic Capture Extra Capacity Add-On</td>
-        <td style="padding: 6px 8px; border: 1px solid #e2e8f0; text-align: right; font-weight: bold; color: ${calcs.overageGb > 0 ? '#b45309' : '#64748b'};">${formatNum(calcs.overageGb)}</td>
+        <td style="padding: 6px 8px; border: 1px solid #e2e8f0; text-align: right; font-weight: bold; color: ${calcs.totalExtraGb > 0 ? '#b45309' : '#64748b'};">${formatNum(calcs.totalExtraGb)}</td>
         <td style="padding: 6px 8px; border: 1px solid #e2e8f0;">Monthly Pooled GB Add-On</td>
-        <td style="padding: 6px 8px; border: 1px solid #e2e8f0;">${calcs.overageGb > 0 ? `+${formatNum(calcs.overageGb)} GB/mo required beyond base pool` : '0 GB required - Fits inside tenant base pool'}</td>
+        <td style="padding: 6px 8px; border: 1px solid #e2e8f0;">${calcs.totalExtraGb > 0 ? `+${calcs.extraGbPerUser.toFixed(2)} GB/user/mo (+${formatNum(calcs.totalExtraGb)} GB/mo tenant pool)` : '0 GB required - Fits inside base pool or 100% PZEN'}</td>
       </tr>
     </tbody>
   </table>
 
-  <h3 style="color: #0f172a; font-size: 14px; margin: 12px 0 6px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px;">4. Mandatory Architectural Caveats</h3>
+  <h3 style="color: #0f172a; font-size: 14px; margin: 12px 0 6px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px;">4. Mandatory Sizing Directives</h3>
   <ul style="margin: 4px 0 0 0; padding-left: 18px; color: #334155; font-size: 12px;">
-    <li><strong>Pre-Policy / Pre-SSL Decryption:</strong> Capture occurs at ingress before SSL decryption, delivering raw wire TLS payload.</li>
-    <li><strong>Layer 3 IP with Synthetic L2:</strong> Ingestion taps Layer 3 IP; synthetic Layer 2 Ethernet headers are assembled in PCAPNG.</li>
-    <li><strong>Zero Local Disk Storage:</strong> Edge buffers up to 3 shared-memory FIFO chunks (32 MB each) before direct streaming to customer cloud bucket.</li>
+    <li><strong>Authenticated ZCC Only:</strong> Telemetry extracted from Maestro (Account Explorer > Traffic > ZIA Auth).</li>
+    <li><strong>Unauthenticated Traffic Policy:</strong> GRE/IPsec tunnels and unauth traffic excluded; route to PM for review.</li>
+    <li><strong>64 MB Flow Depth:</strong> Service Edge truncates flows at 64 MB while saving 100% of threat forensics.</li>
   </ul>
 </div>`;
 
@@ -851,27 +1045,15 @@ Cloud Storage Target: ${cloudStorageDest}
           navigator.clipboard.write([item])
             .then(() => {
               setCopyStatus(true);
-              showToast("BOM & Scoping Brief copied to clipboard.");
+              showToast("BOM & Sizing Brief copied to clipboard.");
               setTimeout(() => setCopyStatus(false), 2500);
             })
-            .catch(() => {
-              if (navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(plainTextSummary)
-                  .then(() => {
-                    setCopyStatus(true);
-                    showToast("BOM & Scoping Brief copied to clipboard.");
-                    setTimeout(() => setCopyStatus(false), 2500);
-                  })
-                  .catch(() => fallbackCopy(plainTextSummary));
-              } else {
-                fallbackCopy(plainTextSummary);
-              }
-            });
+            .catch(() => fallbackCopy(plainTextSummary));
         } else if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(plainTextSummary)
             .then(() => {
               setCopyStatus(true);
-              showToast("BOM & Scoping Brief copied to clipboard.");
+              showToast("BOM & Sizing Brief copied to clipboard.");
               setTimeout(() => setCopyStatus(false), 2500);
             })
             .catch(() => fallbackCopy(plainTextSummary));
@@ -888,7 +1070,7 @@ Cloud Storage Target: ${cloudStorageDest}
         try {
           document.execCommand('copy');
           setCopyStatus(true);
-          showToast("BOM & Scoping Brief copied to clipboard.");
+          showToast("BOM & Sizing Brief copied to clipboard.");
           setTimeout(() => setCopyStatus(false), 2500);
         } catch (err) {
           alert("Please select and copy text manually.");
@@ -896,40 +1078,44 @@ Cloud Storage Target: ${cloudStorageDest}
         document.body.removeChild(textarea);
       };
 
-      // JMc - 11-27-26 - CSV Export handler
+      // CPQ Bill of Materials (BOM) CSV Exporter
       const handleExportCsv = () => {
         const rows = [
           ["SKU Part Number", "Product Name", "Quantity", "Licensing Basis", "Order Justification"],
           [
             "ZIA_TRAFFIC_CAPTURE_ADVANCE",
             "ZIA Traffic Capture for NDR (PCAP 3.0)",
-            calcs.safeUsers,
+            calcs.safeSeats,
             "Annual Per-User (1:1 ZIA Seat Match)",
-            `Included ${calcs.basePoolGb} GB/month tenant pool (${CONSTANTS.BASE_POOL_GB_PER_USER} GB/seat)`
+            `Included ${calcs.totalBasePoolGb} GB/month tenant pool (${CONSTANTS.BASE_POOL_GB_PER_USER} GB/seat)`
           ],
           [
             "ZIA-TRAFFIC-CAP-EXTRAGB-PRE",
             "ZIA Traffic Capture Extra Capacity Add-On",
-            calcs.overageGb,
+            calcs.totalExtraGb,
             "Monthly Pooled GB Add-On",
-            calcs.overageGb > 0 ? `+${calcs.overageGb} GB/month required beyond tenant base pool` : "0 GB required - Included in base pool"
+            calcs.totalExtraGb > 0 
+              ? `+${calcs.extraGbPerUser.toFixed(2)} GB/user/month (+${calcs.totalExtraGb} GB/mo total) based on ${calcs.selectedTopology.shortName}` 
+              : "0 GB required - Included in 8 GB Base SLA or 100% PZEN"
           ],
           [],
           ["ARCHITECTURAL SIZING METADATA"],
+          ["Deployment Topology", calcs.selectedTopology.name],
+          ["Topology Multiplier", `${(calcs.selectedTopology.multiplier * 100).toFixed(0)}%`],
           ["Consuming NDR Platform", ndrPlatform],
           ["Cloud Storage Destination", cloudStorageDest],
-          ["Monthly Raw Egress (GB)", calcs.monthlyRawGb],
-          ["Policy-Scoped Wire (GB)", calcs.scopedWireGb],
-          ["64MB Truncated Bytes (GB)", calcs.droppedElephantGb],
-          ["Clamped PCAPNG Ingest (GB/month)", calcs.actualPcapGb],
-          ["Daily PCAPNG Ingest (GB/day)", calcs.dailyPcapGb.toFixed(2)],
-          ["Estimated Monthly 32MB PCAPNG Chunks", calcs.estimatedMonthlyFiles],
+          ["Gross ZIA Auth Usage (GB/user/mo)", calcs.safeGrossAuth],
+          ["Total Monthly Gross Auth (GB)", calcs.totalGrossAuthGb],
+          ["Streaming Media Bypass (GB/user/mo)", calcs.safeStreaming],
+          ["Included Base SLA Quota (GB/mo)", calcs.totalBasePoolGb],
+          ["Net Baseline Overage (GB/user/mo)", calcs.netBaselinePerUser],
+          ["Eligible Extra GB (GB/user/mo)", calcs.eligibleExtraPerUser],
+          ["Final Billable Extra GB (GB/user/mo)", calcs.extraGbPerUser.toFixed(2)],
+          ["Total Extra GB SKU Quantity", calcs.totalExtraGb],
           ["Storage Retention (Days)", calcs.safeRetention],
-          ["Hot Storage Footprint (GB)", calcs.hotStorageGb.toFixed(2)],
-          ["Hot Storage Footprint (TB)", calcs.hotStorageTb.toFixed(3)],
-          ["Tenant Base Pool (GB/month)", calcs.basePoolGb],
-          ["Tenant Pool Utilization (%)", calcs.poolUtilizationPct.toFixed(2)],
-          ["Calculated Add-On Capacity (GB)", calcs.overageGb]
+          ["Hot Cloud Storage Footprint (GB)", calcs.hotStorageGb.toFixed(2)],
+          ["Hot Cloud Storage Footprint (TB)", calcs.hotStorageTb.toFixed(3)],
+          ["Tenant Base Pool Utilization (%)", calcs.poolUtilizationPct.toFixed(2)]
         ];
 
         const csvContent = "data:text/csv;charset=utf-8," + rows.map(e => e.map(cell => `"${String(cell || '').replace(/"/g, '""')}"`).join(",")).join("\n");
@@ -943,207 +1129,159 @@ Cloud Storage Target: ${cloudStorageDest}
         showToast("BOM CSV exported successfully.");
       };
 
-      // Progress bar styling
-      const gaugeBarColor = calcs.poolUtilizationPct > 100 
-        ? "bg-rose-500" 
-        : calcs.poolUtilizationPct >= 75 
-          ? "bg-amber-500" 
-          : "bg-emerald-500";
-
-      const gaugeBadgeClass = calcs.poolUtilizationPct > 100 
-        ? "text-rose-700 bg-rose-50 border-rose-200" 
-        : calcs.poolUtilizationPct >= 75 
-          ? "text-amber-800 bg-amber-50 border-amber-200" 
-          : "text-emerald-700 bg-emerald-50 border-emerald-200";
-
       return (
-        <div className="min-h-screen bg-[#f8fafc] text-slate-800">
-          {/* User Guide, Purpose & Architecture Manual Modal */}
-          <HelpModal isOpen={showHelpModal} onClose={() => setShowHelpModal(false)} />
+        <div className="min-h-screen bg-[#f8fafc] text-slate-800 flex flex-col justify-between">
+          <div>
+            {/* User Guide & Architecture Manual Modal */}
+            <HelpModal isOpen={showHelpModal} onClose={() => setShowHelpModal(false)} />
 
-          {/* About Developer & Application Modal */}
-          <AboutModal isOpen={showAboutModal} onClose={() => setShowAboutModal(false)} />
+            {/* About Developer & Specification Modal */}
+            <AboutModal isOpen={showAboutModal} onClose={() => setShowAboutModal(false)} />
 
-          {/* Toast Notification */}
-          {toastMsg && (
-            <div className="fixed bottom-6 right-6 z-50 flex items-center space-x-2.5 bg-slate-900 text-white px-4 py-2.5 rounded-lg shadow-xl text-xs font-medium animate-fade-in">
-              <Icon name="check" className="w-4 h-4 text-emerald-400" />
-              <span>{toastMsg}</span>
-            </div>
-          )}
+            {/* Toast Notification */}
+            {toastMsg && (
+              <div className="fixed bottom-6 right-6 z-50 flex items-center space-x-2.5 bg-slate-900 text-white px-4 py-2.5 rounded-lg shadow-xl text-xs font-medium animate-fade-in no-print">
+                <Icon name="check" className="w-4 h-4 text-emerald-400" />
+                <span>{toastMsg}</span>
+              </div>
+            )}
 
-          {/* Top Application Header */}
-          <header className="border-b border-slate-200 bg-white sticky top-0 z-40 shadow-xs">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-4">
-              
-              {/* Brand Logo & Title */}
-              <div className="flex items-center space-x-4">
-                {/* JMc - 11-29-26 - Official Zscaler vector logo bug (zs-logo-bug-blue.svg) */}
-                <div className="flex items-center space-x-3">
-                  <div className="flex items-center space-x-2">
-                    <svg className="h-7 w-auto" viewBox="0 0 142 89" fill="none" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M119.059 68.2821C131.442 67.3335 143.631 59.3542 141.337 45.1533C136.39 14.5473 84.4538 20.8247 69.9151 43.3119C71.2418 41.889 108.197 24.9818 124.587 43.7583C128.954 48.7523 124.449 62.0884 107.091 56.4247C74.5863 45.795 47.9965 66.3291 39.2345 77.768C43.5741 82.7342 49.2679 85.3288 59.4948 83.7664C83.4864 95.6517 111.21 84.6034 119.059 68.2821Z" fill="#256CF7"/>
-                      <path d="M34.3975 77.21H34.6186C37.2721 64.4599 47.9965 34.7467 91.5574 19.3461C91.6403 19.3461 79.755 15.0774 63.1433 22.3313C62.959 22.2755 62.784 22.2104 62.6181 22.136C62.4523 22.0802 62.2864 22.0151 62.1206 21.9407C61.9732 21.8663 61.8166 21.7919 61.6507 21.7175C61.4849 21.6431 61.319 21.5594 61.1532 21.4664C77.1568 10.7251 91.1704 6.17741 103.166 7.96299C95.8969 -0.490614 61.015 -6.68434 41.0312 13.5708C16.3485 8.63258 -0.95424 29.8084 0.0408056 49.115C1.00821 68.4495 21.8765 80.5022 33.7618 77.21H33.9829C34.0566 77.1914 34.1303 77.1821 34.204 77.1821C34.2777 77.1821 34.3422 77.1914 34.3975 77.21Z" fill="#256CF7"/>
-                    </svg>
-                    <span className="text-xl font-bold tracking-tight text-slate-900 font-sans">zscaler</span>
-                  </div>
-                  <div className="h-5 w-px bg-slate-200"></div>
-                  <div>
+            {/* Top Application Header */}
+            <header className="border-b border-slate-200 bg-white sticky top-0 z-40 shadow-xs">
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-4">
+                
+                {/* Brand Logo & Title with Authentic Zscaler Vector Bug */}
+                <div className="flex items-center space-x-4">
+                  <div className="flex items-center space-x-3">
                     <div className="flex items-center space-x-2">
-                      <span className="text-base font-bold text-slate-900 tracking-tight">PCAP 3.0 Sizing Calculator</span>
-                      <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-                        Traffic Capture for NDR
-                      </span>
+                      <svg className="h-7 w-auto" viewBox="0 0 142 89" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M119.059 68.2821C131.442 67.3335 143.631 59.3542 141.337 45.1533C136.39 14.5473 84.4538 20.8247 69.9151 43.3119C71.2418 41.889 108.197 24.9818 124.587 43.7583C128.954 48.7523 124.449 62.0884 107.091 56.4247C74.5863 45.795 47.9965 66.3291 39.2345 77.768C43.5741 82.7342 49.2679 85.3288 59.4948 83.7664C83.4864 95.6517 111.21 84.6034 119.059 68.2821Z" fill="#256CF7"/>
+                        <path d="M34.3975 77.21H34.6186C37.2721 64.4599 47.9965 34.7467 91.5574 19.3461C91.6403 19.3461 79.755 15.0774 63.1433 22.3313C62.959 22.2755 62.784 22.2104 62.6181 22.136C62.4523 22.0802 62.2864 22.0151 62.1206 21.9407C61.9732 21.8663 61.8166 21.7919 61.6507 21.7175C61.4849 21.6431 61.319 21.5594 61.1532 21.4664C77.1568 10.7251 91.1704 6.17741 103.166 7.96299C95.8969 -0.490614 61.015 -6.68434 41.0312 13.5708C16.3485 8.63258 -0.95424 29.8084 0.0408056 49.115C1.00821 68.4495 21.8765 80.5022 33.7618 77.21H33.9829C34.0566 77.1914 34.1303 77.1821 34.204 77.1821C34.2777 77.1821 34.3422 77.1914 34.3975 77.21Z" fill="#256CF7"/>
+                      </svg>
+                      <span className="text-xl font-bold tracking-tight text-slate-900 font-sans">zscaler</span>
                     </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Navigation Menu & Action Buttons */}
-              <div className="flex items-center space-x-2.5">
-                <div className="flex items-center space-x-1 border-r border-slate-200 pr-2.5 mr-0.5">
-                  <button
-                    onClick={() => setShowHelpModal(true)}
-                    className="flex items-center space-x-1.5 px-3 py-1.5 text-sm font-semibold rounded-md text-slate-700 hover:text-blue-700 hover:bg-blue-50 border border-slate-200 transition"
-                    title="Open User Guide, Architectural Logic & Sizing Manual"
-                  >
-                    <Icon name="book-open" className="w-3.5 h-3.5 text-blue-600" />
-                    <span>Help</span>
-                  </button>
-                  <button
-                    onClick={() => setShowAboutModal(true)}
-                    className="flex items-center space-x-1.5 px-3 py-1.5 text-sm font-semibold rounded-md text-slate-700 hover:text-blue-700 hover:bg-blue-50 border border-slate-200 transition"
-                    title="About developer, contact information, and architecture"
-                  >
-                    <Icon name="info" className="w-3.5 h-3.5 text-blue-600" />
-                    <span>About</span>
-                  </button>
-                </div>
-
-                <button
-                  onClick={handleCopyClipboard}
-                  className="flex items-center space-x-1.5 px-3 py-1.5 text-sm font-semibold rounded-md bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 transition shadow-2xs"
-                  title="Copy formatted scoping report to clipboard"
-                >
-                  <Icon name={copyStatus ? "check" : "copy"} className="w-3.5 h-3.5 text-slate-500" />
-                  <span>{copyStatus ? "Copied" : "Copy Brief"}</span>
-                </button>
-                <button
-                  onClick={handleExportCsv}
-                  className="flex items-center space-x-1.5 px-3 py-1.5 text-sm font-semibold rounded-md bg-[#0073e6] hover:bg-[#005bb5] text-white transition shadow-xs"
-                  title="Export official BOM items to CSV"
-                >
-                  <Icon name="download" className="w-3.5 h-3.5" />
-                  <span>Export CSV</span>
-                </button>
-              </div>
-            </div>
-          </header>
-
-          {/* Subheader Architecture Bar */}
-          <div className="bg-slate-100 border-b border-slate-200 px-4 py-2 text-sm">
-            <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-y-2 text-slate-600 font-mono">
-              <div className="flex items-center space-x-6 flex-wrap text-xs">
-                <span className="flex items-center space-x-1.5">
-                  <span className="w-2 h-2 rounded-full bg-blue-600"></span>
-                  <span>Flow Truncation Ceiling: <strong className="text-slate-800">{CONSTANTS.MAX_FLOW_DEPTH_MB} MB</strong></span>
-                </span>
-                <span className="flex items-center space-x-1.5">
-                  <span className="w-2 h-2 rounded-full bg-sky-500"></span>
-                  <span>Chunk Flush Size: <strong className="text-slate-800">{CONSTANTS.MAX_FILE_CHUNK_MB} MB</strong></span>
-                </span>
-                <span className="flex items-center space-x-1.5">
-                  <span className="w-2 h-2 rounded-full bg-indigo-500"></span>
-                  <span>In-Memory Queue: <strong className="text-slate-800">{CONSTANTS.MAX_FIFO_QUEUE_FILES} Chunks (0 Disk)</strong></span>
-                </span>
-                <span className="flex items-center space-x-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
-                  <span>Base User Quota: <strong className="text-slate-800">{CONSTANTS.BASE_POOL_GB_PER_USER} GB/User/Mo</strong></span>
-                </span>
-              </div>
-              <div className="text-sm text-slate-500">
-                Mode: <span className="text-slate-700 font-medium">Deterministic Client-Side Engine</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Main Grid Content */}
-          <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-            
-            {/* JMc - 12-03-26 - AE Interactive Workflow Banner & 508-Compliant Output Shading */}
-            <div className="bg-gradient-to-r from-blue-50 via-indigo-50/40 to-blue-50 border border-blue-200 rounded-xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 shadow-xs">
-              <div className="flex items-center space-x-3">
-                <div className="w-9 h-9 rounded-lg bg-[#0073e6] text-white flex items-center justify-center font-bold text-base shrink-0 shadow-xs">
-                  <Icon name="sliders" className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="text-sm font-bold text-slate-900 flex items-center space-x-2">
-                    <span>Quick Start: Adjust Customer Settings on Left &rarr; Sizing & BOM Update Automatically on Right</span>
-                  </div>
-                  <p className="text-sm text-slate-600 mt-0.5">
-                    Enter your customer's seat count, daily traffic, and targeted capture percentage on the left panel. The right panel instantly calculates included quota, required SKUs, and cloud storage footprint in real time.
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center space-x-2 shrink-0">
-                <button
-                  onClick={() => setShowHelpModal(true)}
-                  className="px-3.5 py-1.5 bg-white hover:bg-slate-50 text-blue-700 text-sm font-semibold rounded-lg border border-blue-200 transition shadow-xs flex items-center space-x-1.5"
-                  title="Open Step-by-Step AE/SE Sizing Guide"
-                >
-                  <Icon name="book-open" className="w-4 h-4 text-blue-600" />
-                  <span>AE/SE Field Guide</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              
-              {/* ========================================================================= */}
-              {/* LEFT COLUMN: DISCOVERY INPUT CONTROLS                                     */}
-              {/* ========================================================================= */}
-              <div className="lg:col-span-5 space-y-4">
-                <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-5">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div className="h-5 w-px bg-slate-200"></div>
                     <div>
                       <div className="flex items-center space-x-2">
-                        <h2 className="text-base font-bold text-slate-900 tracking-tight">Customer Inputs (Left Panel)</h2>
-                        <button
-                          type="button"
-                          onClick={() => setShowHelpModal(true)}
-                          className="flex items-center space-x-1 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2 py-0.5 rounded transition"
-                          title="Open Field Discovery & Telemetry Guide"
-                        >
-                          <Icon name="book-open" className="w-3 h-3 text-blue-600" />
-                          <span>Field Guide</span>
-                        </button>
+                        <span className="text-base font-bold text-slate-900 tracking-tight">PCAP 3.0 Sizing Calculator</span>
+                        <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                          v2.1 PM Sizing Spec
+                        </span>
                       </div>
-                      <p className="text-sm text-slate-500">Adjust settings below. Results on the right update instantly.</p>
                     </div>
-                    <button 
-                      onClick={() => {
-                        setUserCount(5000);
-                        setDailyEgressGb(2000);
-                        setPolicyScopePct(50);
-                        setTruncationDiscountPct(65);
-                        setRetentionDays(14);
-                        setCloudStorageDest('AWS S3 with SSE-KMS / SSE-C');
-                        setNdrPlatform('Vectra AI');
-                        setActiveHelp(null);
-                        showToast("Defaults restored.");
-                      }}
-                      className="text-sm text-slate-500 hover:text-blue-600 font-medium transition"
+                  </div>
+                </div>
+
+                {/* Navigation Menu & Action Buttons */}
+                <div className="flex items-center space-x-2.5 no-print">
+                  <div className="flex items-center space-x-1 border-r border-slate-200 pr-2.5 mr-0.5">
+                    <button
+                      onClick={() => setShowHelpModal(true)}
+                      className="flex items-center space-x-1.5 px-3 py-1.5 text-sm font-semibold rounded-md text-slate-700 hover:text-blue-700 hover:bg-blue-50 border border-slate-200 transition"
+                      title="Open User Guide, Architectural Logic & Sizing Manual"
                     >
-                      Reset Defaults
+                      <Icon name="book-open" className="w-3.5 h-3.5 text-blue-600" />
+                      <span>Sizing Guide</span>
+                    </button>
+                    <button
+                      onClick={() => setShowAboutModal(true)}
+                      className="flex items-center space-x-1.5 px-3 py-1.5 text-sm font-semibold rounded-md text-slate-700 hover:text-blue-700 hover:bg-blue-50 border border-slate-200 transition"
+                      title="About developer, contact information, and architecture"
+                    >
+                      <Icon name="info" className="w-3.5 h-3.5 text-blue-600" />
+                      <span>About</span>
                     </button>
                   </div>
 
+                  <button
+                    onClick={handleCopyClipboard}
+                    className="flex items-center space-x-1.5 px-3 py-1.5 text-sm font-semibold rounded-md bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 transition shadow-2xs"
+                    title="Copy formatted scoping report to clipboard (Dual-format rich HTML & text)"
+                  >
+                    <Icon name={copyStatus ? "check" : "copy"} className="w-3.5 h-3.5 text-slate-500" />
+                    <span>{copyStatus ? "Copied" : "Copy Brief"}</span>
+                  </button>
+                  <button
+                    onClick={handleExportCsv}
+                    className="flex items-center space-x-1.5 px-3 py-1.5 text-sm font-semibold rounded-md bg-[#0073e6] hover:bg-[#005bb5] text-white transition shadow-xs"
+                    title="Export official BOM items to CSV"
+                  >
+                    <Icon name="download" className="w-3.5 h-3.5" />
+                    <span>Export CSV</span>
+                  </button>
+                </div>
+              </div>
+            </header>
+
+            {/* Main Application Container */}
+            <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+              
+              {/* Telemetry Scope & PM Mandate Banner */}
+              <div className="bg-gradient-to-r from-blue-50 via-slate-50 to-blue-50 border border-blue-200 rounded-xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 shadow-xs no-print">
+                <div className="flex items-center space-x-3">
+                  <div className="w-9 h-9 rounded-lg bg-[#0073e6] text-white flex items-center justify-center font-bold text-base shrink-0 shadow-xs">
+                    <Icon name="shield" className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="text-sm font-bold text-slate-900 flex items-center space-x-2">
+                      <span>Authenticated ZCC Traffic Sizing Engine (Maestro Telemetry)</span>
+                      <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200">
+                        8 GB/User Base SLA Included
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      Extract ZCC traffic from <code className="font-mono bg-white px-1 py-0.5 rounded border border-blue-200 font-bold text-blue-900">Maestro &rarr; Account Explorer &rarr; Traffic &rarr; ZIA Auth</code>. Unauthenticated/GRE traffic is excluded and sent to PM.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center space-x-2 shrink-0">
+                  <button 
+                    onClick={() => setIsAdvanced(!isAdvanced)} 
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition border flex items-center gap-1.5 ${isAdvanced ? 'bg-blue-100 border-blue-300 text-blue-900' : 'bg-white border-blue-200 text-blue-700 hover:bg-slate-50'}`}
+                  >
+                    <span>{isAdvanced ? "⚙️ Advanced Overrides (Active)" : "⚡ Advanced Overrides"}</span>
+                  </button>
+                  <button
+                    onClick={() => setShowHelpModal(true)}
+                    className="px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg border border-slate-300 transition shadow-xs flex items-center space-x-1.5"
+                    title="Open Step-by-Step AE/SE Sizing Guide"
+                  >
+                    <Icon name="book-open" className="w-3.5 h-3.5 text-blue-600" />
+                    <span>PM Logic Guide</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* TIER 1: Primary 4 Core Sizing Inputs Grid */}
+              <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-xs space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900 tracking-tight">Core Sizing Inputs</h2>
+                    <p className="text-xs text-slate-500">Configure licensed seats, gross usage, streaming deduction, and deployment topology.</p>
+                  </div>
+                  <button 
+                    onClick={() => {
+                      setUserSeats(5000);
+                      setGrossAuthGbPerUser(20);
+                      setStreamingBypassGbPerUser(2);
+                      setTopologyId("cloud_dc");
+                      setRetentionDays(14);
+                      setCustomPolicyScopePct(100);
+                      showToast("PM standard defaults restored (20 GB gross, 2 GB streaming, Cloud DC).");
+                    }}
+                    className="text-xs text-slate-500 hover:text-blue-600 font-medium transition no-print"
+                  >
+                    Reset Defaults
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 pt-1">
                   {/* Input 1: Licensed ZIA User Seats */}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center space-x-1.5">
-                        <label className="text-base font-bold text-slate-800">
-                          1. Licensed ZIA User Seats
+                        <label className="text-sm font-bold text-slate-800">
+                          1. Licensed Seats (U)
                         </label>
                         <button
                           type="button"
@@ -1155,7 +1293,7 @@ Cloud Storage Target: ${cloudStorageDest}
                           }`}
                           title="View parameter guide & telemetry source"
                         >
-                          <Icon name="help-circle" className="w-4 h-4" />
+                          <Icon name="help-circle" className="w-3.5 h-3.5" />
                         </button>
                       </div>
                       <div className="flex items-center space-x-1 bg-slate-50 border border-slate-300 rounded px-2 py-0.5">
@@ -1163,695 +1301,544 @@ Cloud Storage Target: ${cloudStorageDest}
                           type="number"
                           min="1"
                           max="500000"
-                          value={userCount}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setUserCount(val === '' ? '' : Math.max(0, parseInt(val) || 0));
-                          }}
-                          onBlur={() => {
-                            if (!userCount || Number(userCount) < 1) {
-                              setUserCount(1);
-                            }
-                          }}
+                          value={userSeats}
+                          onChange={(e) => setUserSeats(Math.max(1, parseInt(e.target.value) || 1))}
                           className="w-20 bg-transparent text-right font-mono text-sm text-slate-900 font-bold focus:outline-none"
                         />
-                        <span className="text-sm text-slate-500 font-mono">seats</span>
+                        <span className="text-xs text-slate-500 font-mono">seats</span>
                       </div>
                     </div>
                     {activeHelp === 'seats' && <HelpCard guide={PARAMETER_GUIDES.seats} onClose={() => setActiveHelp(null)} />}
                     <input
                       type="range"
                       min="100"
-                      max="100000"
+                      max="50000"
                       step="100"
-                      value={Math.min(100000, Math.max(100, Number(userCount) || 100))}
-                      onChange={(e) => setUserCount(parseInt(e.target.value))}
+                      value={Math.min(50000, Math.max(100, Number(userSeats) || 100))}
+                      onChange={(e) => setUserSeats(parseInt(e.target.value))}
                       className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer"
                     />
-                    <div className="flex justify-between text-sm text-slate-500 font-mono">
-                      <span>100 seats</span>
-                      <span>Included Pool: <strong className="text-emerald-700">{formatNum(calcs.basePoolGb)} GB/mo</strong></span>
-                      <span>100k seats</span>
+                    <div className="flex justify-between text-xs text-slate-500 font-mono">
+                      <span>100</span>
+                      <span>Included: <strong className="text-emerald-700">{formatNum(calcs.totalBasePoolGb)} GB/mo</strong></span>
+                      <span>50k</span>
                     </div>
                   </div>
 
-                  {/* Input 2: Raw Daily Firewall/Proxy Egress */}
-                  <div className="space-y-2 pt-3 border-t border-slate-100">
+                  {/* Input 2: Gross ZIA Authenticated Usage */}
+                  <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center space-x-1.5">
-                        <label className="text-base font-bold text-slate-800">
-                          2. Raw Daily Egress Volume
+                        <label className="text-sm font-bold text-slate-800">
+                          2. Gross Auth Usage (G)
                         </label>
                         <button
                           type="button"
-                          onClick={() => setActiveHelp(activeHelp === 'egress' ? null : 'egress')}
+                          onClick={() => setActiveHelp(activeHelp === 'authUsage' ? null : 'authUsage')}
                           className={`p-1 rounded-full transition flex items-center justify-center ${
-                            activeHelp === 'egress' 
+                            activeHelp === 'authUsage' 
                               ? 'text-white bg-blue-600 shadow-xs' 
                               : 'text-blue-600 bg-blue-50 hover:bg-blue-100 hover:text-blue-800 border border-blue-200'
                           }`}
                           title="View parameter guide & telemetry source"
                         >
-                          <Icon name="help-circle" className="w-4 h-4" />
+                          <Icon name="help-circle" className="w-3.5 h-3.5" />
                         </button>
                       </div>
                       <div className="flex items-center space-x-1 bg-slate-50 border border-slate-300 rounded px-2 py-0.5">
                         <input
                           type="number"
-                          min="1"
-                          max="1000000"
-                          value={dailyEgressGb}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setDailyEgressGb(val === '' ? '' : Math.max(0, parseFloat(val) || 0));
-                          }}
-                          onBlur={() => {
-                            if (!dailyEgressGb || Number(dailyEgressGb) < 0) {
-                              setDailyEgressGb(0);
-                            }
-                          }}
-                          className="w-24 bg-transparent text-right font-mono text-sm text-slate-900 font-bold focus:outline-none"
+                          min="0"
+                          max="500"
+                          step="0.5"
+                          value={grossAuthGbPerUser}
+                          onChange={(e) => setGrossAuthGbPerUser(Math.max(0, parseFloat(e.target.value) || 0))}
+                          className="w-16 bg-transparent text-right font-mono text-sm text-slate-900 font-bold focus:outline-none"
                         />
-                        <span className="text-sm text-slate-500 font-mono">GB/day</span>
+                        <span className="text-xs text-slate-500 font-mono">GB/u/mo</span>
                       </div>
                     </div>
-                    {activeHelp === 'egress' && <HelpCard guide={PARAMETER_GUIDES.egress} onClose={() => setActiveHelp(null)} />}
-                    <input
-                      type="range"
-                      min="50"
-                      max="20000"
-                      step="50"
-                      value={Math.min(20000, Math.max(50, Number(dailyEgressGb) || 50))}
-                      onChange={(e) => setDailyEgressGb(parseFloat(e.target.value))}
-                      className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer"
-                    />
-                    <div className="flex justify-between text-sm text-slate-500 font-mono">
-                      <span>50 GB/day</span>
-                      <span>Monthly Raw: <strong className="text-slate-800">{formatNum(calcs.monthlyRawGb)} GB/mo</strong></span>
-                      <span>20,000 GB/day</span>
-                    </div>
-                  </div>
-
-                  {/* Input 3: Control Capture Policy Scope % */}
-                  <div className="space-y-2 pt-3 border-t border-slate-100">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center space-x-1.5">
-                        <label className="text-base font-bold text-slate-800">
-                          3. Traffic Selected for Capture (% of Total Network)
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() => setActiveHelp(activeHelp === 'scope' ? null : 'scope')}
-                          className={`p-1 rounded-full transition flex items-center justify-center ${
-                            activeHelp === 'scope' 
-                              ? 'text-white bg-blue-600 shadow-xs' 
-                              : 'text-blue-600 bg-blue-50 hover:bg-blue-100 hover:text-blue-800 border border-blue-200'
-                          }`}
-                          title="View parameter guide & telemetry source"
-                        >
-                          <Icon name="help-circle" className="w-4 h-4" />
-                        </button>
-                      </div>
-                      <span className="font-mono text-sm font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded">
-                        {policyScopePct}%
-                      </span>
-                    </div>
-                    {activeHelp === 'scope' && <HelpCard guide={PARAMETER_GUIDES.scope} onClose={() => setActiveHelp(null)} />}
+                    {activeHelp === 'authUsage' && <HelpCard guide={PARAMETER_GUIDES.authUsage} onClose={() => setActiveHelp(null)} />}
                     <input
                       type="range"
                       min="1"
-                      max="100"
-                      value={policyScopePct}
-                      onChange={(e) => setPolicyScopePct(parseInt(e.target.value))}
+                      max="60"
+                      step="1"
+                      value={Math.min(60, Math.max(1, Number(grossAuthGbPerUser) || 1))}
+                      onChange={(e) => setGrossAuthGbPerUser(parseFloat(e.target.value))}
                       className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer"
                     />
-                    <div className="grid grid-cols-3 gap-1.5 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setPolicyScopePct(15)}
-                        className={`text-sm px-2.5 py-1.5 rounded border text-center font-medium transition ${
-                          policyScopePct === 15 
-                            ? "bg-blue-50 border-blue-500 text-blue-700 font-semibold shadow-2xs" 
-                            : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
-                        }`}
-                      >
-                        High-Risk (15%)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPolicyScopePct(50)}
-                        className={`text-sm px-2.5 py-1.5 rounded border text-center font-medium transition ${
-                          policyScopePct === 50 
-                            ? "bg-blue-50 border-blue-500 text-blue-700 font-semibold shadow-2xs" 
-                            : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
-                        }`}
-                      >
-                        Targeted (50%)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPolicyScopePct(100)}
-                        className={`text-sm px-2.5 py-1.5 rounded border text-center font-medium transition ${
-                          policyScopePct === 100 
-                            ? "bg-blue-50 border-blue-500 text-blue-700 font-semibold shadow-2xs" 
-                            : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
-                        }`}
-                      >
-                        Full Wire (100%)
-                      </button>
+                    <div className="flex justify-between text-xs text-slate-500 font-mono">
+                      <span>1 GB</span>
+                      <span>Total: <strong className="text-slate-800">{formatNum(calcs.totalGrossAuthGb)} GB/mo</strong></span>
+                      <span>60 GB</span>
                     </div>
                   </div>
 
-                  {/* Input 4: 64 MB Flow Truncation Discount % */}
-                  <div className="space-y-2 pt-3 border-t border-slate-100">
+                  {/* Input 3: Streaming Media Bypass Deduction */}
+                  <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center space-x-1.5">
-                        <label className="text-base font-bold text-slate-800">
-                          4. Large Stream Discount (64 MB Flow Ceiling)
+                        <label className="text-sm font-bold text-slate-800">
+                          3. Streaming Bypass (S)
                         </label>
                         <button
                           type="button"
-                          onClick={() => setActiveHelp(activeHelp === 'truncation' ? null : 'truncation')}
+                          onClick={() => setActiveHelp(activeHelp === 'streaming' ? null : 'streaming')}
                           className={`p-1 rounded-full transition flex items-center justify-center ${
-                            activeHelp === 'truncation' 
+                            activeHelp === 'streaming' 
                               ? 'text-white bg-blue-600 shadow-xs' 
                               : 'text-blue-600 bg-blue-50 hover:bg-blue-100 hover:text-blue-800 border border-blue-200'
                           }`}
                           title="View parameter guide & telemetry source"
                         >
-                          <Icon name="help-circle" className="w-4 h-4" />
+                          <Icon name="help-circle" className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                      <span className="font-mono text-sm font-bold text-sky-800 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded">
-                        {truncationDiscountPct}%
-                      </span>
+                      <div className="flex items-center space-x-1 bg-slate-50 border border-slate-300 rounded px-2 py-0.5">
+                        <input
+                          type="number"
+                          min="0"
+                          max="50"
+                          step="0.5"
+                          value={streamingBypassGbPerUser}
+                          onChange={(e) => setStreamingBypassGbPerUser(Math.max(0, parseFloat(e.target.value) || 0))}
+                          className="w-16 bg-transparent text-right font-mono text-sm text-slate-900 font-bold focus:outline-none"
+                        />
+                        <span className="text-xs text-slate-500 font-mono">GB/u/mo</span>
+                      </div>
                     </div>
-                    {activeHelp === 'truncation' && <HelpCard guide={PARAMETER_GUIDES.truncation} onClose={() => setActiveHelp(null)} />}
+                    {activeHelp === 'streaming' && <HelpCard guide={PARAMETER_GUIDES.streaming} onClose={() => setActiveHelp(null)} />}
                     <input
                       type="range"
                       min="0"
-                      max="90"
-                      value={truncationDiscountPct}
-                      onChange={(e) => setTruncationDiscountPct(parseInt(e.target.value))}
+                      max="15"
+                      step="0.5"
+                      value={Math.min(15, Math.max(0, Number(streamingBypassGbPerUser) || 0))}
+                      onChange={(e) => setStreamingBypassGbPerUser(parseFloat(e.target.value))}
                       className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer"
                     />
-                    <div className="grid grid-cols-3 gap-1.5 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setTruncationDiscountPct(20)}
-                        className={`text-sm px-2.5 py-1.5 rounded border text-center font-medium transition ${
-                          truncationDiscountPct === 20 
-                            ? "bg-sky-50 border-sky-500 text-sky-800 font-semibold shadow-2xs" 
-                            : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
-                        }`}
-                      >
-                        API/Txn (20%)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setTruncationDiscountPct(65)}
-                        className={`text-sm px-2.5 py-1.5 rounded border text-center font-medium transition ${
-                          truncationDiscountPct === 65 
-                            ? "bg-sky-50 border-sky-500 text-sky-800 font-semibold shadow-2xs" 
-                            : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
-                        }`}
-                      >
-                        Enterprise (65%)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setTruncationDiscountPct(80)}
-                        className={`text-sm px-2.5 py-1.5 rounded border text-center font-medium transition ${
-                          truncationDiscountPct === 80 
-                            ? "bg-sky-50 border-sky-500 text-sky-800 font-semibold shadow-2xs" 
-                            : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
-                        }`}
-                      >
-                        Backup/ISO (80%)
-                      </button>
+                    <div className="flex justify-between text-xs text-slate-500 font-mono">
+                      <span>0 GB</span>
+                      <span>Deducts: <strong className="text-indigo-700">-{formatNum(calcs.safeStreaming * calcs.safeSeats)} GB/mo</strong></span>
+                      <span>15 GB</span>
                     </div>
                   </div>
 
-                  {/* Input 5: Cloud Storage Retention Window */}
-                  <div className="space-y-2 pt-3 border-t border-slate-100">
+                  {/* Input 4: Deployment Topology Selector */}
+                  <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center space-x-1.5">
-                        <label className="text-base font-bold text-slate-800">
-                          5. Storage Retention Window
+                        <label className="text-sm font-bold text-slate-800">
+                          4. Topology & Edge
                         </label>
                         <button
                           type="button"
-                          onClick={() => setActiveHelp(activeHelp === 'retention' ? null : 'retention')}
+                          onClick={() => setActiveHelp(activeHelp === 'topology' ? null : 'topology')}
                           className={`p-1 rounded-full transition flex items-center justify-center ${
-                            activeHelp === 'retention' 
+                            activeHelp === 'topology' 
                               ? 'text-white bg-blue-600 shadow-xs' 
                               : 'text-blue-600 bg-blue-50 hover:bg-blue-100 hover:text-blue-800 border border-blue-200'
                           }`}
                           title="View parameter guide & telemetry source"
                         >
-                          <Icon name="help-circle" className="w-4 h-4" />
+                          <Icon name="help-circle" className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                      <div className="flex items-center space-x-1 bg-slate-50 border border-slate-300 rounded px-2 py-0.5">
-                        <input
-                          type="number"
-                          min="1"
-                          max="90"
-                          value={retentionDays}
-                          onChange={(e) => setRetentionDays(Math.min(90, Math.max(1, parseInt(e.target.value) || 1)))}
-                          className="w-12 bg-transparent text-right font-mono text-sm text-slate-900 font-bold focus:outline-none"
-                        />
-                        <span className="text-sm text-slate-500 font-mono">days</span>
-                      </div>
+                      <span className="font-mono text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded">
+                        {calcs.selectedTopology.badge}
+                      </span>
                     </div>
-                    {activeHelp === 'retention' && <HelpCard guide={PARAMETER_GUIDES.retention} onClose={() => setActiveHelp(null)} />}
-                    <input
-                      type="range"
-                      min="1"
-                      max="90"
-                      value={retentionDays}
-                      onChange={(e) => setRetentionDays(parseInt(e.target.value))}
-                      className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer"
-                    />
-                    <div className="flex justify-between text-sm text-slate-500 font-mono">
-                      <span>1 Day</span>
-                      <span>14 Days (Standard)</span>
-                      <span>90 Days (Forensic)</span>
-                    </div>
-                  </div>
-
-                  {/* Input 6: Ecosystem Selectors */}
-                  <div className="pt-3 border-t border-slate-100 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center space-x-1.5">
-                        <span className="text-base font-bold text-slate-800">6. Cloud & NDR Ecosystem</span>
-                        <button
-                          type="button"
-                          onClick={() => setActiveHelp(activeHelp === 'ecosystem' ? null : 'ecosystem')}
-                          className={`p-1 rounded-full transition flex items-center justify-center ${
-                            activeHelp === 'ecosystem' 
-                              ? 'text-white bg-blue-600 shadow-xs' 
-                              : 'text-blue-600 bg-blue-50 hover:bg-blue-100 hover:text-blue-800 border border-blue-200'
-                          }`}
-                          title="View parameter guide & telemetry source"
-                        >
-                          <Icon name="help-circle" className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                    {activeHelp === 'ecosystem' && <HelpCard guide={PARAMETER_GUIDES.ecosystem} onClose={() => setActiveHelp(null)} />}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-sm font-semibold text-slate-700 mb-1">
-                          Cloud Storage Destination:
-                        </label>
-                        <select
-                          value={cloudStorageDest}
-                          onChange={(e) => setCloudStorageDest(e.target.value)}
-                          className="w-full bg-white border border-slate-300 rounded-md px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
-                        >
-                          <option value="AWS S3 with SSE-KMS / SSE-C">AWS S3 (SSE-KMS / SSE-C)</option>
-                          <option value="Microsoft Azure Blob Storage">Microsoft Azure Blob Storage</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-sm font-semibold text-slate-700 mb-1">
-                          Consuming NDR Platform:
-                        </label>
-                        <select
-                          value={ndrPlatform}
-                          onChange={(e) => setNdrPlatform(e.target.value)}
-                          className="w-full bg-white border border-slate-300 rounded-md px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
-                        >
-                          <option value="Vectra AI">Vectra AI</option>
-                          <option value="Corelight">Corelight</option>
-                          <option value="Darktrace">Darktrace</option>
-                          <option value="Gigamon">Gigamon</option>
-                          <option value="Custom NDR / SIEM">Custom NDR / SIEM</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Sizing Telemetry Summary Cards */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-1 shadow-2xs">
-                    <span className="text-sm font-medium text-slate-600">Daily PCAP Stream</span>
-                    <div className="text-xl font-bold font-mono text-slate-900">
-                      {formatNum(calcs.dailyPcapGb, 1)} <span className="text-sm text-slate-500 font-normal">GB/day</span>
-                    </div>
-                    <div className="text-sm text-slate-500 font-mono">
-                      ~{formatNum(Math.ceil((calcs.dailyPcapGb * 1024) / CONSTANTS.MAX_FILE_CHUNK_MB))} chunks/day
-                    </div>
-                  </div>
-
-                  <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-1 shadow-2xs">
-                    <span className="text-sm font-medium text-slate-600">Hot Bucket Footprint</span>
-                    <div className="text-xl font-bold font-mono text-blue-700">
-                      {calcs.hotStorageTb >= 1 ? `${calcs.hotStorageTb.toFixed(2)} TB` : `${formatNum(calcs.hotStorageGb, 0)} GB`}
-                    </div>
-                    <div className="text-sm text-slate-500 font-mono">
-                      {calcs.safeRetention}-day retention
-                    </div>
+                    {activeHelp === 'topology' && <HelpCard guide={PARAMETER_GUIDES.topology} onClose={() => setActiveHelp(null)} />}
+                    <select
+                      value={topologyId}
+                      onChange={(e) => setTopologyId(e.target.value)}
+                      className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-slate-900 font-semibold focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white text-sm"
+                    >
+                      {TOPOLOGY_OPTIONS.map(t => (
+                        <option key={t.id} value={t.id}>{t.name}</option>
+                      ))}
+                    </select>
+                    <p className="text-[11px] text-slate-500 truncate" title={calcs.selectedTopology.desc}>
+                      {calcs.selectedTopology.desc}
+                    </p>
                   </div>
                 </div>
               </div>
 
-              {/* ========================================================================= */}
-              {/* RIGHT COLUMN: REAL-TIME OUTPUT PANELS (508-COMPLIANT SHADED CONTAINER)   */}
-              {/* ========================================================================= */}
-              <div className="lg:col-span-7 bg-slate-100/90 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4.5 shadow-2xs">
-                
-                {/* Right Panel Header Bar */}
-                <div className="flex items-center justify-between border-b border-slate-200/90 pb-2.5 px-1">
-                  <div className="flex items-center space-x-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-blue-600 animate-pulse"></span>
-                    <h2 className="text-base font-bold text-slate-900 tracking-tight">Sizing & BOM Results (Right Panel)</h2>
+              {/* PM MATHEMATICAL SIZING FUNNEL BREAKDOWN (VISUAL WORKFLOW) */}
+              <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900 tracking-tight flex items-center space-x-2">
+                      <span>Official PM Sizing Derivation Funnel</span>
+                      <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
+                        {calcs.selectedTopology.shortName}
+                      </span>
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">Step-by-step reduction from gross wire to net billable Extra GB SKU.</p>
                   </div>
-                  <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-600 shadow-2xs">
-                    Live Automatic Recalculation
-                  </span>
+                  <div className="text-xs font-mono font-bold bg-slate-50 px-3 py-1 rounded border border-slate-200 text-slate-700 self-start sm:self-auto">
+                    Base Quota: <span className="text-emerald-700">8.0 GB / user / month</span>
+                  </div>
                 </div>
-                
-                {/* ----------------------------------------------------------------------- */}
-                {/* PANEL A: TRAFFIC FUNNEL & FLOW TRUNCATION VISUALIZATION                 */}
-                {/* ----------------------------------------------------------------------- */}
-                <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <div>
-                      <h3 className="text-base font-bold text-slate-900 tracking-tight">Step 1: Traffic Filtering Breakdown</h3>
-                      <p className="text-sm text-slate-500">How total raw customer traffic is filtered down to the net recorded PCAP stream</p>
+
+                {/* 4 Interactive Funnel Steps */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                  {/* Funnel Step 1: Gross Baseline & 8GB SLA */}
+                  <div className="border border-slate-200 rounded-lg p-3.5 bg-slate-50/80 space-y-1.5">
+                    <div className="flex items-center justify-between text-slate-700 font-semibold">
+                      <span>Step 1: Net Baseline</span>
+                      <span className="font-mono text-slate-500">-8 GB SLA</span>
                     </div>
-                    <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded bg-slate-100 border border-slate-200 text-slate-700">
-                      {(100 - (calcs.actualPcapGb / (calcs.monthlyRawGb || 1)) * 100).toFixed(1)}% Reduction
+                    <div className="font-mono text-lg font-bold text-slate-900">
+                      {formatNum(calcs.netBaselinePerUser, 1)} <span className="text-xs font-normal text-slate-500">GB/user</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      Gross {calcs.safeGrossAuth} GB - 8 GB Base SLA included with SKU 1.
+                    </p>
+                  </div>
+
+                  {/* Funnel Step 2: Streaming Protocols Bypass */}
+                  <div className="border border-indigo-200 rounded-lg p-3.5 bg-indigo-50/40 space-y-1.5">
+                    <div className="flex items-center justify-between text-indigo-900 font-semibold">
+                      <span>Step 2: After Streaming</span>
+                      <span className="font-mono text-indigo-700">-{calcs.safeStreaming} GB</span>
+                    </div>
+                    <div className="font-mono text-lg font-bold text-indigo-950">
+                      {formatNum(calcs.eligibleExtraPerUser, 1)} <span className="text-xs font-normal text-slate-500">GB/user</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      Deducts {calcs.safeStreaming} GB/user of non-essential streaming audio/video.
+                    </p>
+                  </div>
+
+                  {/* Funnel Step 3: Topology Multiplier */}
+                  <div className="border border-blue-200 rounded-lg p-3.5 bg-blue-50/50 space-y-1.5">
+                    <div className="flex items-center justify-between text-blue-900 font-semibold">
+                      <span>Step 3: Topology Multiplier</span>
+                      <span className="font-mono text-blue-700">&times; {(calcs.selectedTopology.multiplier * 100).toFixed(0)}%</span>
+                    </div>
+                    <div className="font-mono text-lg font-bold text-blue-950">
+                      {(calcs.selectedTopology.multiplier * 100).toFixed(0)}% <span className="text-xs font-normal text-slate-500">Factor</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      {topologyId === 'cloud_dc' 
+                        ? '64 MB flow cutoff drops 50% of remaining extra wire.' 
+                        : topologyId === 'hybrid_pzen' 
+                          ? 'Local PZEN on-prem offload + 64 MB cloud cutoff.' 
+                          : '100% on customer hardware (0% Extra GB).'}
+                    </p>
+                  </div>
+
+                  {/* Funnel Step 4: Final Extra GB SKU Requirement */}
+                  <div className={`border rounded-lg p-3.5 space-y-1.5 ${calcs.totalExtraGb > 0 ? 'bg-amber-50 border-amber-300' : 'bg-emerald-50 border-emerald-200'}`}>
+                    <div className="flex items-center justify-between font-semibold">
+                      <span className={calcs.totalExtraGb > 0 ? 'text-amber-900' : 'text-emerald-900'}>
+                        Step 4: Billable Extra GB
+                      </span>
+                      <span className="font-mono text-xs font-bold text-slate-700">
+                        {calcs.totalExtraGb > 0 ? 'SKU 2 Add-On' : '$0 Add-On'}
+                      </span>
+                    </div>
+                    <div className={`font-mono text-lg font-bold ${calcs.totalExtraGb > 0 ? 'text-amber-950' : 'text-emerald-950'}`}>
+                      {calcs.extraGbPerUser.toFixed(2)} <span className="text-xs font-normal text-slate-500">GB/u/mo</span>
+                    </div>
+                    <p className="text-[11px] text-slate-600">
+                      {calcs.totalExtraGb > 0 
+                        ? `Add ${formatNum(calcs.totalExtraGb)} Total Extra GB for tenant pool.` 
+                        : '0 Extra GB SKU needed for this tenant.'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* TIER 2: Advanced Overrides & Cloud/NDR Ecosystem */}
+              {isAdvanced && (
+                <div className="bg-blue-50/70 border border-blue-200 rounded-xl p-5 shadow-inner space-y-5 animate-fade-in">
+                  <div className="flex justify-between items-center border-b border-blue-200 pb-2">
+                    <div className="flex items-center space-x-2">
+                      <Icon name="sliders" className="w-4 h-4 text-blue-700" />
+                      <h3 className="text-sm font-bold text-blue-950 uppercase tracking-wide">
+                        Advanced Controls: Retention & Cloud Ecosystem
+                      </h3>
+                    </div>
+                    <span className="text-xs text-blue-700 font-medium">Configure customer cloud bucket and retention rotation</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    {/* Retention Window */}
+                    <div className="space-y-1.5 bg-white p-3.5 rounded-lg border border-blue-100 shadow-2xs">
+                      <div className="flex justify-between items-center text-xs font-bold text-slate-800">
+                        <span>Retention Duration</span>
+                        <span className="text-blue-800 font-mono">{retentionDays === 0 ? "0d (Passthrough)" : `${retentionDays} Days`}</span>
+                      </div>
+                      <input 
+                        type="range" 
+                        min="0" 
+                        max="365" 
+                        step="1" 
+                        value={retentionDays} 
+                        onChange={(e) => setRetentionDays(parseInt(e.target.value) || 0)}
+                        className="w-full h-1.5 bg-slate-200 rounded-lg cursor-pointer"
+                      />
+                      <div className="flex flex-wrap gap-1 pt-0.5">
+                        {[0, 7, 14, 30, 90, 365].map((d) => (
+                          <button
+                            key={d}
+                            type="button"
+                            onClick={() => setRetentionDays(d)}
+                            className={`text-[10px] px-1.5 py-0.5 rounded font-semibold transition border ${
+                              retentionDays === d
+                                ? 'bg-blue-600 text-white border-blue-600'
+                                : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                            }`}
+                          >
+                            {d}d
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Policy Scope Override */}
+                    <div className="space-y-1.5 bg-white p-3.5 rounded-lg border border-blue-100 shadow-2xs">
+                      <div className="flex justify-between items-center text-xs font-bold text-slate-800">
+                        <span>Custom Policy Scope</span>
+                        <span className="text-blue-800 font-mono">{customPolicyScopePct}%</span>
+                      </div>
+                      <input 
+                        type="range" 
+                        min="10" 
+                        max="100" 
+                        step="5" 
+                        value={customPolicyScopePct} 
+                        onChange={(e) => setCustomPolicyScopePct(parseInt(e.target.value))}
+                        className="w-full h-1.5 bg-slate-200 rounded-lg cursor-pointer"
+                      />
+                      <p className="text-[11px] text-slate-600">% of authenticated traffic scoped for NDR capture.</p>
+                    </div>
+
+                    {/* Cloud Storage Destination */}
+                    <div className="space-y-1.5 bg-white p-3 rounded-lg border border-blue-100 shadow-2xs">
+                      <label className="block text-xs font-bold text-slate-800">
+                        Cloud Storage Bucket
+                      </label>
+                      <select 
+                        value={cloudStorageDest} 
+                        onChange={(e) => setCloudStorageDest(e.target.value)}
+                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded font-semibold bg-white text-slate-800 focus:border-blue-500 focus:outline-none"
+                      >
+                        <option value="AWS S3 with SSE-KMS / SSE-C">AWS S3 (SSE-KMS / SSE-C)</option>
+                        <option value="Microsoft Azure Blob Storage">Microsoft Azure Blob Storage</option>
+                        <option value="Google Cloud Storage (GCS)">Google Cloud Storage (GCS)</option>
+                      </select>
+                      <p className="text-[11px] text-slate-600">Where Service Edge streams PCAPNG files.</p>
+                    </div>
+
+                    {/* Consuming NDR Platform */}
+                    <div className="space-y-1.5 bg-white p-3 rounded-lg border border-blue-100 shadow-2xs">
+                      <label className="block text-xs font-bold text-slate-800">
+                        Consuming NDR Engine
+                      </label>
+                      <select 
+                        value={ndrPlatform} 
+                        onChange={(e) => setNdrPlatform(e.target.value)}
+                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded font-semibold bg-white text-slate-800 focus:border-blue-500 focus:outline-none"
+                      >
+                        <option value="Vectra AI">Vectra AI</option>
+                        <option value="Corelight">Corelight</option>
+                        <option value="Darktrace">Darktrace</option>
+                        <option value="Gigamon">Gigamon</option>
+                        <option value="Splunk / SIEM">Splunk / SIEM</option>
+                        <option value="Custom NDR / SIEM">Custom NDR / SIEM</option>
+                      </select>
+                      <p className="text-[11px] text-slate-600">Analytics platform reading bucket PCAPNGs.</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* 4 Hero KPI Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {/* KPI Card 1: Included Base Pool */}
+                <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Included Base Pool</span>
+                  <div className="mt-1 flex items-baseline gap-1.5">
+                    <span className="text-2xl font-extrabold text-slate-900">{(calcs.totalBasePoolGb / 1024).toFixed(1)}</span>
+                    <span className="text-sm font-semibold text-slate-600">TB / mo</span>
+                  </div>
+                  <p className="text-xs text-slate-500 mt-1">{formatNum(calcs.totalBasePoolGb)} GB ({CONSTANTS.BASE_POOL_GB_PER_USER} GB &times; {formatNum(calcs.safeSeats)} seats)</p>
+                </div>
+
+                {/* KPI Card 2: Extra GB / User / Mo */}
+                <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Add-On Per User</span>
+                  <div className="mt-1 flex items-baseline gap-1.5">
+                    <span className={`text-2xl font-extrabold ${calcs.extraGbPerUser > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
+                      {calcs.extraGbPerUser.toFixed(2)}
+                    </span>
+                    <span className="text-sm font-semibold text-slate-600">GB / u / mo</span>
+                  </div>
+                  <p className="text-xs text-slate-500 mt-1">{calcs.selectedTopology.shortName} ({(calcs.selectedTopology.multiplier * 100).toFixed(0)}% Multiplier)</p>
+                </div>
+
+                {/* KPI Card 3: Total Extra GB Add-On SKU */}
+                <div className={`border rounded-xl p-4 shadow-xs ${calcs.totalExtraGb === 0 ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-300'}`}>
+                  <span className={`text-xs font-bold uppercase tracking-wider ${calcs.totalExtraGb === 0 ? 'text-emerald-800' : 'text-amber-800'}`}>
+                    CPQ Extra GB SKU
+                  </span>
+                  <div className="mt-1 flex items-baseline gap-1.5">
+                    <span className={`text-2xl font-extrabold ${calcs.totalExtraGb === 0 ? 'text-emerald-900' : 'text-amber-900'}`}>
+                      {calcs.totalExtraGb === 0 ? "$0 Add-On" : `+${formatNum(calcs.totalExtraGb)} GB`}
+                    </span>
+                    <span className="text-xs font-bold text-slate-700">
+                      {calcs.totalExtraGb === 0 ? "100% Covered" : "Add-On Required"}
                     </span>
                   </div>
-
-                  {/* Funnel Horizontal Bars */}
-                  <div className="space-y-4 pt-1">
-                    {/* Bar 1: Raw Egress */}
-                    <div className="space-y-1.5">
-                      <div className="flex justify-between text-sm">
-                        <span className="font-semibold text-slate-700 flex items-center space-x-2">
-                          <span className="w-2.5 h-2.5 rounded-sm bg-slate-400 inline-block"></span>
-                          <span>1. Total Monthly Raw Wire Egress</span>
-                        </span>
-                        <span className="font-mono font-bold text-slate-900">
-                          {formatNum(calcs.monthlyRawGb)} GB/mo <span className="text-slate-500 font-normal">({(calcs.monthlyRawGb/1024).toFixed(1)} TB)</span>
-                        </span>
-                      </div>
-                      <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden border border-slate-200">
-                        <div className="bg-slate-400 h-full rounded-full w-full"></div>
-                      </div>
-                    </div>
-
-                    {/* Bar 2: Policy-Scoped Wire */}
-                    <div className="space-y-1.5">
-                      <div className="flex justify-between text-sm">
-                        <span className="font-semibold text-slate-700 flex items-center space-x-2">
-                          <span className="w-2.5 h-2.5 rounded-sm bg-[#0073e6] inline-block"></span>
-                          <span>2. Targeted Capture Traffic ({calcs.safePolicyPct}% of raw)</span>
-                        </span>
-                        <span className="font-mono font-bold text-blue-700">
-                          {formatNum(calcs.scopedWireGb, 1)} GB/mo <span className="text-slate-500 font-normal">({(calcs.scopedWireGb/1024).toFixed(2)} TB)</span>
-                        </span>
-                      </div>
-                      <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden border border-slate-200">
-                        <div 
-                          className="bg-[#0073e6] h-full rounded-full transition-all duration-300"
-                          style={{ width: `${Math.min(100, Math.max(1, (calcs.scopedWireGb / (calcs.monthlyRawGb || 1)) * 100))}%` }}
-                        ></div>
-                      </div>
-                      <div className="flex justify-between text-sm text-slate-500">
-                        <span>ZIA Policy Filter: Dropped {formatNum(calcs.monthlyRawGb - calcs.scopedWireGb, 1)} GB un-scoped traffic</span>
-                        <span className="text-blue-700 font-mono font-medium">-{100 - calcs.safePolicyPct}%</span>
-                      </div>
-                    </div>
-
-                    {/* Bar 3: Clamped PCAPNG Ingest */}
-                    <div className="space-y-1.5">
-                      <div className="flex justify-between text-sm">
-                        <span className="font-semibold text-slate-700 flex items-center space-x-2">
-                          <span className="w-2.5 h-2.5 rounded-sm bg-sky-500 inline-block"></span>
-                          <span>3. Net Recorded PCAP Stream (Sent to Customer Cloud)</span>
-                        </span>
-                        <span className="font-mono font-bold text-sky-700">
-                          {formatNum(calcs.actualPcapGb, 1)} GB/mo <span className="text-slate-500 font-normal">({(calcs.actualPcapGb/1024).toFixed(2)} TB)</span>
-                        </span>
-                      </div>
-                      <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden border border-slate-200">
-                        <div 
-                          className="bg-sky-500 h-full rounded-full transition-all duration-300"
-                          style={{ width: `${Math.min(100, Math.max(1, (calcs.actualPcapGb / (calcs.monthlyRawGb || 1)) * 100))}%` }}
-                        ></div>
-                      </div>
-                      <div className="flex justify-between text-sm text-slate-500">
-                        <span>64 MB Depth Ceiling: Discarded {formatNum(calcs.droppedElephantGb, 1)} GB elephant flow bytes</span>
-                        <span className="text-sky-700 font-mono font-medium">-{calcs.safeTruncPct}% elephant discard</span>
-                      </div>
-                    </div>
-                  </div>
+                  <p className="text-xs text-slate-600 mt-1">
+                    {calcs.totalExtraGb === 0 
+                      ? "Zero extra GB add-on SKUs required." 
+                      : `Requires +${formatNum(calcs.totalExtraGb)} pooled GB SKU for tenant.`}
+                  </p>
                 </div>
 
-                {/* ----------------------------------------------------------------------- */}
-                {/* PANEL B: TENANT POOL UTILIZATION GAUGE & OPTIMIZER                      */}
-                {/* ----------------------------------------------------------------------- */}
-                <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <div>
-                      <h3 className="text-base font-bold text-slate-900 tracking-tight">Step 2: Included Quota vs. Actual Ingest</h3>
-                      <p className="text-sm text-slate-500">Zscaler includes 4 GB per user seat per month. Check if the customer fits in quota or needs add-ons.</p>
-                    </div>
-                    <div className={`px-2.5 py-1 rounded text-sm font-mono font-bold border ${gaugeBadgeClass}`}>
-                      {calcs.poolUtilizationPct.toFixed(1)}% Capacity
-                    </div>
+                {/* KPI Card 4: Cloud Bucket Footprint */}
+                <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    Cloud Bucket ({calcs.safeRetention === 0 ? '0d Passthrough' : `${calcs.safeRetention}d`})
+                  </span>
+                  <div className="mt-1 flex items-baseline gap-1.5">
+                    <span className="text-2xl font-extrabold text-slate-900">{calcs.hotStorageTb.toFixed(2)}</span>
+                    <span className="text-sm font-semibold text-slate-600">TB Bucket</span>
                   </div>
-
-                  {/* Progress Bar Gauge */}
-                  <div className="space-y-2">
-                    <div className="flex justify-between text-sm font-mono">
-                      <span className="text-slate-600">
-                        Ingest: <strong className="text-slate-900">{formatNum(calcs.actualPcapGb, 1)} GB</strong>
-                      </span>
-                      <span className="text-slate-600">
-                        Base Pool: <strong className="text-emerald-700">{formatNum(calcs.basePoolGb)} GB</strong> ({calcs.safeUsers} seats × 4 GB)
-                      </span>
-                    </div>
-                    <div className="w-full bg-slate-100 h-3 rounded-full overflow-hidden border border-slate-200 relative">
-                      <div 
-                        className={`h-full rounded-full transition-all duration-300 ${gaugeBarColor}`}
-                        style={{ width: `${Math.min(100, calcs.poolUtilizationPct)}%` }}
-                      ></div>
-                    </div>
-                  </div>
-
-                  {/* Optimization Advisor */}
-                  {calcs.poolUtilizationPct > 100 ? (
-                    <div className="bg-rose-50 border border-rose-200 rounded-lg p-3.5 space-y-2">
-                      <div className="flex items-start space-x-2.5">
-                        <Icon name="alert-circle" className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                        <div className="space-y-1">
-                          <h4 className="text-xs font-bold text-rose-800">
-                            Tenant Base Pool Exceeded by {formatNum(calcs.overageGb)} GB/month
-                          </h4>
-                          <p className="text-sm text-slate-600">
-                            Current capture volume exceeds the included 4 GB/user base pool. To operate within the included pool without purchasing add-on SKU <strong>ZIA-TRAFFIC-CAP-EXTRAGB-PRE</strong>:
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center justify-between bg-white border border-rose-200 rounded p-2.5 text-xs">
-                        <div className="text-slate-700">
-                          Recommended Setting to Avoid Add-On Cost: <strong className="text-emerald-700 font-mono text-sm">{calcs.targetZeroOverageScopePct}%</strong> <span className="text-slate-500">(currently {calcs.safePolicyPct}%)</span>
-                        </div>
-                        <button
-                          onClick={() => {
-                            setPolicyScopePct(calcs.targetZeroOverageScopePct);
-                            showToast(`Policy scope calibrated to ${calcs.targetZeroOverageScopePct}%.`);
-                          }}
-                          className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded transition shadow-2xs"
-                        >
-                          Apply {calcs.targetZeroOverageScopePct}% Scope
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 flex items-center space-x-2.5 text-sm text-emerald-800">
-                      <Icon name="check-circle" className="w-4 h-4 text-emerald-600 shrink-0" />
-                      <span>
-                        <strong>Optimal Sizing:</strong> Traffic capture fits 100% within the included tenant base pool ({formatNum(calcs.basePoolGb)} GB/month). Zero add-on SKUs required.
-                      </span>
-                    </div>
-                  )}
+                  <p className="text-xs text-slate-500 mt-1">
+                    {calcs.safeRetention === 0 
+                      ? "Ephemeral Buffer ($0 Inactive Storage)" 
+                      : `Est. Bucket Cost: ~$${calcs.monthlyStorageCost.toFixed(2)}/mo`}
+                  </p>
                 </div>
-
-                {/* ----------------------------------------------------------------------- */}
-                {/* PANEL C: OFFICIAL BILL OF MATERIALS (BOM) TABLE                         */}
-                {/* ----------------------------------------------------------------------- */}
-                <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <div>
-                      <h3 className="text-base font-bold text-slate-900 tracking-tight">Step 3: Official Bill of Materials (BOM for CPQ / Salesforce)</h3>
-                      <p className="text-sm text-slate-500">Official SKU part numbers, quantities, and order justifications</p>
-                    </div>
-                  </div>
-
-                  {/* Clean Enterprise Data Table */}
-                  <div className="overflow-x-auto custom-scroll border border-slate-200 rounded-lg">
-                    <table className="w-full text-left text-sm border-collapse">
-                      <thead>
-                        <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-mono text-sm">
-                          <th className="py-2.5 px-3 font-semibold">SKU Part Number</th>
-                          <th className="py-2.5 px-3 font-semibold">Product Description</th>
-                          <th className="py-2.5 px-3 font-semibold text-right">Quantity</th>
-                          <th className="py-2.5 px-3 font-semibold">Licensing Basis</th>
-                          <th className="py-2.5 px-3 font-semibold">Order Justification</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200 font-sans">
-                        <tr className="hover:bg-slate-50/70 transition">
-                          <td className="py-3 px-3 font-mono font-bold text-blue-700 whitespace-nowrap">
-                            ZIA_TRAFFIC_CAPTURE_ADVANCE
-                          </td>
-                          <td className="py-3 px-3 text-slate-800 font-medium whitespace-nowrap">
-                            ZIA Traffic Capture for NDR (PCAP 3.0)
-                          </td>
-                          <td className="py-3 px-3 font-mono font-bold text-slate-900 text-right">
-                            {formatNum(calcs.safeUsers)}
-                          </td>
-                          <td className="py-3 px-3 text-slate-600 whitespace-nowrap">
-                            Annual Per-User (1:1 ZIA Match)
-                          </td>
-                          <td className="py-3 px-3 text-slate-700">
-                            Included <strong className="text-emerald-700 font-mono">{formatNum(calcs.basePoolGb)} GB/mo</strong> tenant pool ({CONSTANTS.BASE_POOL_GB_PER_USER} GB/user/month)
-                          </td>
-                        </tr>
-
-                        <tr className="hover:bg-slate-50/70 transition">
-                          <td className="py-3 px-3 font-mono font-bold text-amber-700 whitespace-nowrap">
-                            ZIA-TRAFFIC-CAP-EXTRAGB-PRE
-                          </td>
-                          <td className="py-3 px-3 text-slate-800 font-medium whitespace-nowrap">
-                            ZIA Traffic Capture Extra Capacity Add-On
-                          </td>
-                          <td className="py-3 px-3 font-mono font-bold text-right">
-                            <span className={calcs.overageGb > 0 ? "text-amber-800 font-bold" : "text-slate-400"}>
-                              {formatNum(calcs.overageGb)}
-                            </span>
-                          </td>
-                          <td className="py-3 px-3 text-slate-600 whitespace-nowrap">
-                            Monthly Pooled GB Add-On
-                          </td>
-                          <td className="py-3 px-3">
-                            {calcs.overageGb > 0 ? (
-                              <span className="text-amber-800 font-medium">
-                                +{formatNum(calcs.overageGb)} GB/month required beyond tenant base pool
-                              </span>
-                            ) : (
-                              <span className="text-slate-400 italic">
-                                0 GB required (Contained inside base pool)
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                {/* ----------------------------------------------------------------------- */}
-                {/* PANEL D: CUSTOMER CLOUD & NDR ARCHITECTURAL BRIEF                       */}
-                {/* ----------------------------------------------------------------------- */}
-                <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <div>
-                      <h3 className="text-base font-bold text-slate-900 tracking-tight">Step 4: Customer Cloud Storage & NDR Retention Footprint Brief</h3>
-                      <p className="text-sm text-slate-500">Estimated storage space required in AWS S3 or Azure Blob for the customer's retention window</p>
-                    </div>
-                  </div>
-
-                  {/* Cloud Metrics Cards */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-1">
-                      <span className="text-sm font-medium text-slate-600">Storage Destination</span>
-                      <div className="text-xs font-bold text-slate-800 truncate">{cloudStorageDest}</div>
-                      <div className="text-xs text-blue-700">Target NDR: {ndrPlatform}</div>
-                    </div>
-
-                    <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-1">
-                      <span className="text-sm font-medium text-slate-600">Hot Bucket Footprint</span>
-                      <div className="text-sm font-bold font-mono text-slate-900">
-                        {formatNum(calcs.hotStorageGb, 1)} GB <span className="text-slate-500 text-xs font-normal">({calcs.hotStorageTb.toFixed(2)} TB)</span>
-                      </div>
-                      <div className="text-sm text-slate-500">{calcs.safeRetention} Days Retention</div>
-                    </div>
-
-                    <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-1">
-                      <span className="text-sm font-medium text-slate-600">Monthly Flushed Files</span>
-                      <div className="text-sm font-bold font-mono text-slate-900">
-                        ~{formatNum(calcs.estimatedMonthlyFiles)} chunks
-                      </div>
-                      <div className="text-sm text-slate-500">Max 32 MB per PCAPNG</div>
-                    </div>
-                  </div>
-
-                  {/* Technical Caveats Box */}
-                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-2">
-                    <div className="flex items-center space-x-2 text-sm font-bold text-slate-800">
-                      <Icon name="shield" className="w-4 h-4 text-blue-600" />
-                      <span>Architecture & Engineering Caveats:</span>
-                    </div>
-                    <ul className="space-y-1.5 text-sm text-slate-600 list-disc list-inside leading-relaxed">
-                      <li>
-                        <strong className="text-slate-800">Pre-Policy / Pre-SSL Decryption:</strong> Capture occurs at the ingress tap before SSL/TLS decryption and before policy evaluation. Captured PCAPNG files deliver raw, wire-encrypted payload data without plaintext exposure.
-                      </li>
-                      <li>
-                        <strong className="text-slate-800">Layer 3 IP Capture with Synthetic L2:</strong> Packet inspection taps packets at the IP Layer (L3). PCAPNG chunks are written with synthesized Layer 2 Ethernet headers for compatibility with standard NDR parsers ({ndrPlatform}).
-                      </li>
-                      <li>
-                        <strong className="text-slate-800">Zero Local Disk Storage:</strong> Public and Private Service Edges buffer up to a maximum of 3 in-memory FIFO chunks (32 MB each) per tenant in shared memory. Files are streamed directly to customer cloud storage ({cloudStorageDest}) via HTTPS multipart upload.
-                      </li>
-                    </ul>
-                  </div>
-
-                  {/* Bottom Footer Actions */}
-                  <div className="pt-2 flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <div className="text-slate-500 text-xs">
-                      Deterministic Client-Side Calculations (Zero Customer Data Stored)
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <button
-                        onClick={handleCopyClipboard}
-                        className="px-3 py-1.5 rounded-md bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-semibold transition"
-                      >
-                        Copy Brief
-                      </button>
-                      <button
-                        onClick={handleExportCsv}
-                        className="px-3 py-1.5 rounded-md bg-[#0073e6] hover:bg-[#005bb5] text-white font-semibold transition shadow-xs"
-                      >
-                        Export CSV
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
               </div>
-            </div>
-          </main>
 
-          {/* Footer */}
+              {/* Official CPQ Bill of Materials (BOM) Scorecard Table */}
+              <div className="bg-slate-100/90 border border-slate-200 rounded-xl p-6 shadow-xs space-y-4">
+                <div className="flex justify-between items-center border-b border-slate-200 pb-3">
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">
+                      Official Executive Scorecard & CPQ Bill of Materials (BOM)
+                    </h2>
+                    <p className="text-xs text-slate-600">Directly map sizing output into Salesforce CPQ order quotes.</p>
+                  </div>
+                  <span className="text-xs font-bold bg-blue-100 text-blue-800 px-2.5 py-1 rounded">
+                    PM-Compliant
+                  </span>
+                </div>
+
+                <div className="overflow-x-auto custom-scroll border border-slate-200 rounded-lg bg-white">
+                  <table className="w-full text-left text-sm border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-mono text-xs">
+                        <th className="py-2.5 px-3 font-semibold">SKU Part Number</th>
+                        <th className="py-2.5 px-3 font-semibold">Product Description</th>
+                        <th className="py-2.5 px-3 font-semibold text-right">Quantity</th>
+                        <th className="py-2.5 px-3 font-semibold">Licensing Basis</th>
+                        <th className="py-2.5 px-3 font-semibold">Order Justification</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200 font-sans text-xs">
+                      <tr className="hover:bg-slate-50/70 transition">
+                        <td className="py-3 px-3 font-mono font-bold text-blue-700 whitespace-nowrap">
+                          ZIA_TRAFFIC_CAPTURE_ADVANCE
+                        </td>
+                        <td className="py-3 px-3 text-slate-800 font-medium whitespace-nowrap">
+                          ZIA Traffic Capture for NDR (PCAP 3.0)
+                        </td>
+                        <td className="py-3 px-3 font-mono font-bold text-slate-900 text-right">
+                          {formatNum(calcs.safeSeats)}
+                        </td>
+                        <td className="py-3 px-3 text-slate-600 whitespace-nowrap">
+                          Annual Per-User (1:1 ZIA Match)
+                        </td>
+                        <td className="py-3 px-3 text-slate-700">
+                          Included <strong className="text-emerald-700 font-mono">{formatNum(calcs.totalBasePoolGb)} GB/mo</strong> tenant pool ({CONSTANTS.BASE_POOL_GB_PER_USER} GB/user/month SLA)
+                        </td>
+                      </tr>
+
+                      <tr className="hover:bg-slate-50/70 transition">
+                        <td className="py-3 px-3 font-mono font-bold text-amber-700 whitespace-nowrap">
+                          ZIA-TRAFFIC-CAP-EXTRAGB-PRE
+                        </td>
+                        <td className="py-3 px-3 text-slate-800 font-medium whitespace-nowrap">
+                          ZIA Traffic Capture Extra Capacity Add-On
+                        </td>
+                        <td className="py-3 px-3 font-mono font-bold text-right">
+                          <span className={calcs.totalExtraGb > 0 ? "text-amber-800 font-bold" : "text-slate-400"}>
+                            {formatNum(calcs.totalExtraGb)}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 text-slate-600 whitespace-nowrap">
+                          Monthly Pooled GB Add-On
+                        </td>
+                        <td className="py-3 px-3">
+                          {calcs.totalExtraGb > 0 ? (
+                            <span className="text-amber-800 font-medium">
+                              +{calcs.extraGbPerUser.toFixed(2)} GB/user/month (+{formatNum(calcs.totalExtraGb)} GB/month tenant pool) for {calcs.selectedTopology.shortName}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400 italic">
+                              0 GB required - Included in base pool or 100% PZEN on-premises
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Email & Export Action Bar */}
+                <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 no-print text-xs">
+                  <div className="text-slate-600">
+                    Share sizing specification with Account Executives, SE leadership, or SecOps teams:
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <button
+                      onClick={handleCopyClipboard}
+                      className="px-3 py-1.5 rounded-md bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-semibold transition flex items-center gap-1"
+                    >
+                      <Icon name="copy" className="w-3.5 h-3.5" />
+                      <span>Copy Brief</span>
+                    </button>
+                    <button
+                      onClick={handleExportCsv}
+                      className="px-3 py-1.5 rounded-md bg-[#0073e6] hover:bg-[#005bb5] text-white font-semibold transition shadow-xs flex items-center gap-1"
+                    >
+                      <Icon name="download" className="w-3.5 h-3.5" />
+                      <span>Export CSV</span>
+                    </button>
+                    <button 
+                      onClick={() => window.print()}
+                      className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 font-semibold rounded-md transition shadow-2xs"
+                    >
+                      🖨️ Print / PDF
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+            </main>
+          </div>
+
+          {/* Authentic Footer */}
           <footer className="border-t border-slate-200 bg-white py-4 mt-8 text-center text-sm text-slate-500 font-mono">
             <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
               <span>Zscaler PCAP 3.0 Sizing Engine • Enterprise Sizing Tool</span>
-              <span>Constants: 64MB Flow Truncation | 32MB Flushes | 4GB/User Pool</span>
+              <span>Constants: 64MB Flow Cutoff | 32MB Flushes | 8GB/User Base SLA (ZCC Auth)</span>
             </div>
           </footer>
         </div>
       );
     }
 
-    // JMc - 11-20-26 - Concurrent Root Mount
+    // Concurrent Root Mount
     const root = ReactDOM.createRoot(document.getElementById('root'));
     root.render(<App />);
   </script>
