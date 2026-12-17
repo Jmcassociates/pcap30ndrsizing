@@ -1,102 +1,120 @@
-# Technical Memo: Zscaler PCAP 3.0 Workload Presets & Sizing Funnel Architecture
+# Technical Memo: Zscaler PCAP 3.0 Sizing Model & Topology Reduction Architecture
 
 **To:** Abhishek Gupta, Product Management (PCAP / NDR)  
 **From:** James McCabe, Federal Solutions Architect, Zscaler Government Solutions (jmccabe@zscaler.com)  
-**Date:** December 9, 2026  
-**Subject:** Technical Explanation: PCAP 3.0 Workload Presets, Policy Scoping, and 64 MB Flow Truncation Mechanics  
+**Date:** December 17, 2026  
+**Subject:** Technical Explanation: PCAP 3.0 Sizing Formula, Streaming Deductions, and Deployment Topologies  
 
 ---
 
 ### Executive Summary
 
-To accurately model tenant ingestion and determine CPQ Bill of Materials (BOM) SKU requirements for Zscaler Traffic Capture for NDR (PCAP 3.0), the calculator employs a **two-stage reduction funnel**. 
+To accurately model tenant ingestion and determine CPQ Bill of Materials (BOM) SKU requirements for Zscaler Traffic Capture for NDR (PCAP 3.0), the calculator employs the official Product Management sizing derivation funnel.
 
-This document clarifies why both the **Capture Policy Scope %** and the **64 MB Flow Truncation %** knobs exist, their mathematical foundation, and why pre-calibrated **Workload Presets** are utilized during customer discovery.
+This document clarifies the four-step calculation process, the mathematical rationale behind deployment topology reduction factors (50%, 30%, and 0%), and the field procedure for Sales Engineers extracting discovery metrics from production telemetry.
 
 ---
 
-### 1. The Two Distinct Reduction Stages
+### 1. Telemetry Sourcing and Scope Boundary
 
-Network traffic does not enter PCAP storage as a 1:1 replica of raw wire egress. Bandwidth is reduced through two fundamentally distinct filters:
+Sizing applies exclusively to authenticated user traffic forwarded from managed endpoints running Zscaler Client Connector (ZCC).
+
+1. **Gross Authenticated Bandwidth**: Extracted from `Maestro -> Account Explorer -> Traffic -> ZIA Auth`. The monthly total is divided by active licensed seats to determine Gross Auth GB/user/month.
+2. **Streaming Media Volume**: Extracted from `ZIA Web Insights -> Bandwidth` filtered by `Network Application Category = Streaming Media` over a 30-day window (standard baseline: 2 GB/user/month).
+3. **Unauthenticated / Tunnel Egress**: Unauthenticated traffic and raw GRE/IPsec tunnel flows are explicitly excluded from standard sizing. All unauthenticated capture opportunities must be routed to Product Management for scoping review.
+
+---
+
+### 2. The Four-Step Sizing Derivation Funnel
+
+The sizing engine calculates billable Extra GB add-on SKUs through four sequential operations:
 
 ```
-[ Gross Authenticated ZCC Egress ]
-               │
-               ▼  (Stage 1: Policy Scope % - Administrative Selection)
-[ Policy-Matched Wire Traffic ]
-               │
-               ▼  (Stage 2: 64 MB Flow Truncation % - Service Edge Engine Behavior)
-[ Net Billable PCAPNG Ingest Stored in S3 / Azure Blob ]
+[ Step 1: Net Baseline Calculation ]
+Net Baseline = max(0, Gross Auth GB/user/mo - 8 GB Base SLA)
+
+[ Step 2: Streaming Protocol Deduction ]
+Eligible Extra GB = max(0, Net Baseline - Streaming Media GB/user/mo)
+
+[ Step 3: Deployment Topology Multiplier ]
+Extra GB/user/mo = Eligible Extra GB * Topology Multiplier
+  - Cloud DC Only (50% Multiplier)
+  - Cloud DC + PZEN / Hybrid (30% Multiplier)
+  - Only PZEN / 100% On-Prem (0% Multiplier)
+
+[ Step 4: CPQ BOM Quantity Derivation ]
+Base SKU Qty = Licensed User Seats (1:1 match)
+Extra GB SKU Qty = Extra GB/user/mo * Licensed User Seats
 ```
 
 ---
 
-#### Stage 1: Capture Policy Scope (`scope` %) — Administrative Selection
-* **What it is:** The percentage of authenticated ZCC traffic that matches the customer's ZIA Traffic Capture policies.
-* **Why it exists:** Organizations almost never record 100% of network traffic. SecOps teams intentionally exclude trusted, high-bandwidth domains from capture (e.g., Microsoft 365, Zoom video, Windows Updates, corporate CDN traffic, and sanctioned backup streams).
-* **Field Baselines:**
-  * **Standard Enterprise (50%):** Targeted security policies capturing web, DNS, API calls, and suspicious categories while bypassing trusted enterprise SaaS.
-  * **High-Risk / Crown Jewels (15%):** Strictly taps high-value target subnets, finance enclaves, DMZs, or executive data paths.
-  * **Full Wire (100%):** Captures all egress across the tenant with zero policy bypass.
+### 3. Deployment Topologies and Reduction Multipliers
+
+#### 3.1 Cloud DC Only (50% Multiplier)
+* **Architecture:** 100% of authenticated traffic is inspected and captured within public Zscaler Cloud Data Centers.
+* **Reduction Factor:** 50% ($0.50$).
+* **Technical Rationale:** Zscaler enforces an architectural ceiling of 64 MB per individual TCP/UDP flow. While initial connection handshakes, TLS certificates, and protocol metadata are fully captured for NDR forensics, bulk data transfer streams beyond 64 MB are truncated. This flow truncation cuts remaining eligible overage volume in half.
+
+#### 3.2 Cloud DC + PZEN / Hybrid (30% Multiplier)
+* **Architecture:** Branch offices and campus traffic process locally through customer-owned Private ZIA Service Edges (PZEN), while roaming endpoints utilize public Zscaler Cloud DCs.
+* **Reduction Factor:** 30% ($0.30$).
+* **Technical Rationale:** Traffic processed locally on customer PZEN hardware does not consume cloud capture infrastructure. Combined with the 64 MB flow cutoff for cloud-directed traffic, the effective billable cloud overage multiplier drops to 30%.
+
+#### 3.3 Only PZEN / 100% On-Prem (0% Multiplier)
+* **Architecture:** Entire enterprise workforce egresses through customer-hosted Private ZIA Service Edges.
+* **Reduction Factor:** 0% ($0.00$).
+* **Technical Rationale:** Because all packet capture execution is handled by customer hardware, zero cloud ingestion overhead is incurred. The tenant requires only the base `ZIA_TRAFFIC_CAPTURE_ADVANCE` SKU, requiring 0 units of the add-on `ZIA-TRAFFIC-CAP-EXTRAGB-PRE` SKU.
 
 ---
 
-#### Stage 2: 64 MB Flow Truncation Ceiling (`discount` %) — Service Edge Engine Behavior
-* **What it is:** The percentage of scoped bytes that are automatically dropped because single connections exceed the hard 64 MB Service Edge capture ceiling.
-* **Why it exists:** Standard packet capture systems suffer catastrophic storage bloat from multi-gigabyte ISO downloads, streaming media, and bulk file transfers. PCAP 3.0 implements an immutable architectural rule: **once an individual TCP or UDP session transfers 64 MB of data, the Service Edge tap closes for that session.**
-* **Forensic Integrity:** The initial 64 MB captures 100% of forensic security artifacts (TCP 3-way handshakes, TLS Client/Server Hello negotiation, X.509 certificates, HTTP request headers, and early payload behavioral telemetry). Only trailing, repetitive data payload bytes are discarded.
-* **Mathematical Basis (The Pareto Principle):** Per empirical enterprise traffic studies (and Pareto 80/20 distributions), **65% to 80% of total network bytes** reside within the top 5% to 10% of large stream connections (>64 MB). Discarding bytes beyond the 64 MB cutoff eliminates bulk data while retaining complete security metadata.
+### 4. Mathematical Sizing Formula
+
+$$\text{Net Baseline (GB/user/mo)} = \max\left(0, \text{Gross Auth GB/user/mo} - 8\right)$$
+
+$$\text{Eligible Extra (GB/user/mo)} = \max\left(0, \text{Net Baseline} - \text{Streaming Media GB/user/mo}\right)$$
+
+$$\text{Extra GB/user/mo} = \text{Eligible Extra} \times \text{Topology Multiplier}$$
+
+$$\text{Total Extra SKU Qty} = \text{Extra GB/user/mo} \times \text{Licensed User Seats}$$
 
 ---
 
-### 2. Sizing Formula & Mathematical Derivation
+### 5. Worked Validation Examples
 
-The net PCAPNG volume written to customer object storage and measured against the tenant quota pool is derived deterministically:
+**Baseline Parameters:**
+* Licensed Seats: 5,000 users
+* Gross Auth Usage: 20 GB/user/month
+* Base SLA Quota: 8 GB/user/month
+* Step 1 Net Baseline: $20 - 8 = 12\text{ GB/user/month}$
+* Streaming Bypass: 2 GB/user/month
+* Step 2 Eligible Extra: $12 - 2 = 10\text{ GB/user/month}$
 
-$$\text{Net Billable Ingest (GB/mo)} = \text{Gross Monthly Egress} \times \left(\frac{\text{Policy Scope \%}}{100}\right) \times \left(1 - \frac{\text{64MB Truncation \%}}{100}\right)$$
+#### Scenario A: Cloud DC Only
+* Step 3 Extra GB/user/mo: $10 \times 0.50 = \mathbf{5\text{ GB/user/month}}$
+* Step 4 CPQ BOM:
+  * `ZIA_TRAFFIC_CAPTURE_ADVANCE`: 5,000 seats
+  * `ZIA-TRAFFIC-CAP-EXTRAGB-PRE`: 25,000 GB
 
-$$\text{Tenant Base Pool (GB/mo)} = \text{Licensed Seats} \times 8\text{ GB/seat/month}$$
+#### Scenario B: Cloud DC + PZEN (Hybrid)
+* Step 3 Extra GB/user/mo: $10 \times 0.30 = \mathbf{3\text{ GB/user/month}}$
+* Step 4 CPQ BOM:
+  * `ZIA_TRAFFIC_CAPTURE_ADVANCE`: 5,000 seats
+  * `ZIA-TRAFFIC-CAP-EXTRAGB-PRE`: 15,000 GB
 
-$$\text{Required Add-on SKU (GB)} = \max\left(0, \lceil \text{Net Ingest} - \text{Tenant Base Pool} \rceil\right)$$
-
----
-
-### 3. Worked Sizing Example
-
-**Customer Baseline:**
-* **Licensed ZIA Seats:** 5,000 users
-* **Daily Authenticated ZCC Egress:** 2,000 GB/day (400 MB/user/day)
-* **Traffic Profile:** Standard Enterprise (`scope: 50%`, `discount: 65%`)
-* **Included Base Pool:** $5,000 \times 8\text{ GB} = \mathbf{40,000\text{ GB/month}}$ (39.1 TB)
-
-**Calculation Steps:**
-1. **Gross Monthly Egress:** $2,000\text{ GB/day} \times 30\text{ days} = \mathbf{60,000\text{ GB/month}}$
-2. **Policy-Scoped Wire (50%):** $60,000 \times 0.50 = \mathbf{30,000\text{ GB/month}}$
-3. **Net PCAPNG Ingest (65% 64MB Haircut):** $30,000 \times (1 - 0.65) = \mathbf{10,500\text{ GB/month}}$ (350 GB/day)
-4. **Tenant Base Pool Utilization:** $\frac{10,500}{40,000} = \mathbf{26.25\%}$
-5. **CPQ BOM Output:**
-   * **Base SKU:** `ZIA_TRAFFIC_CAPTURE_ADVANCE` &times; 5,000 seats ($0 overage)
-   * **Add-On SKU:** `ZIA-TRAFFIC-CAP-EXTRAGB-PRE` = 0 GB required.
-
----
-
-### 4. Why Presets Are Configured in the Sizing Tool
-
-During live customer scoping calls, Sales Engineers cannot expect customer network directors to produce instant flow-depth histogram analyses. 
-
-The pre-calibrated **Workload Presets** map real-world enterprise environments directly to defensible baseline values:
-
-| Preset Profile | Policy Scope (`scope`) | 64MB Cutoff (`discount`) | Use Case Description |
-| :--- | :---: | :---: | :--- |
-| **Standard Enterprise** | **50%** | **65%** | General enterprise workforce with typical web, SaaS, and collaboration traffic. |
-| **High-Risk / Crown Jewels** | **15%** | **65%** | Targeted inspection on financial, HR, DMZ, or executive data paths. |
-| **Full Wire Inspection** | **100%** | **65%** | Comprehensive Zero Trust recording across all authenticated user egress. |
-| **SaaS / Developer Enclave** | **50%** | **20%** | API-dense, microservice, and high-entropy web calls with minimal bulk video streaming. |
-| **Heavy Media / Data Center** | **50%** | **80%** | High volume of large file transfers, ISO distribution, and backup replication. |
-| **Custom (Advanced)** | *Manual* | *Manual* | Granular sliders for custom policy scoping and tailored flow depth models. |
+#### Scenario C: Only PZEN (100% On-Prem)
+* Step 3 Extra GB/user/mo: $10 \times 0.00 = \mathbf{0\text{ GB/user/month}}$
+* Step 4 CPQ BOM:
+  * `ZIA_TRAFFIC_CAPTURE_ADVANCE`: 5,000 seats
+  * `ZIA-TRAFFIC-CAP-EXTRAGB-PRE`: 0 GB ($0 Overage)
 
 ---
 
-### Conclusion & Recommendation
+### 6. Official CPQ Bill of Materials (BOM)
 
-The two-knob architecture maintains absolute technical fidelity: **Policy Scope** reflects the customer's business intent, while **64 MB Flow Truncation** reflects the physical operational characteristics of the Zscaler Service Edge capture tap. Combining these parameters prevents massive over-quoting of customer storage and delivers accurate, audit-ready CPQ Bill of Materials.
+| Part Number | Description | Required Quantity | Licensing Metric |
+| :--- | :--- | :--- | :--- |
+| `ZIA_TRAFFIC_CAPTURE_ADVANCE` | Zscaler Traffic Capture for NDR (PCAP 3.0) Base Tier | Total Licensed User Count | Per User / Month (Includes 8 GB Base SLA) |
+| `ZIA-TRAFFIC-CAP-EXTRAGB-PRE` | Extra Traffic Capture Storage & Ingestion | Extra GB/user/mo &times; Users | Per Extra GB / Month (Pooled Tenant Quota) |
+
+*Note: Object storage infrastructure costs (AWS S3, Azure Blob, GCP Cloud Storage) and NDR sensor licensing costs are customer-managed and vary by NDR vendor.*
