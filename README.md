@@ -111,16 +111,16 @@ cd pcap30ndrsizing
 ```
 
 ### 8.2 Execution Procedures
-Open `pcap30calc-V2.html` directly in any modern browser:
-- **macOS**: `open pcap30calc-V2.html`
-- **Linux**: `xdg-open pcap30calc-V2.html`
-- **Windows**: `start pcap30calc-V2.html`
+Open `pcap30calc-v2-1.html` directly in any modern browser:
+- **macOS**: `open pcap30calc-v2-1.html`
+- **Linux**: `xdg-open pcap30calc-v2-1.html`
+- **Windows**: `start pcap30calc-v2-1.html`
 
 Alternatively, serve over standard HTTP:
 ```bash
 python3 -m http.server 8080
 ```
-Navigate to `http://localhost:8080/pcap30calc-V2.html`.
+Navigate to `http://localhost:8080/pcap30calc-v2-1.html` (or `http://localhost:8080/index.html`).
 
 ---
 
