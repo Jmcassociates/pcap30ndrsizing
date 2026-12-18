@@ -363,6 +363,23 @@
       { id: "splunk_ndr", name: "Splunk / Cloud SIEM Ingest (~$0.15/GB)", rate: 0.150 }
     ];
 
+    // Supported Cloud Storage targets and NDR engine ecosystem matrix
+    const ALL_CLOUD_STORAGE = [
+      { id: "AWS S3 with SSE-KMS / SSE-C", name: "AWS S3 (SSE-KMS / SSE-C)", provider: "aws" },
+      { id: "Microsoft Azure Blob Storage", name: "Microsoft Azure Blob Storage", provider: "azure" },
+      { id: "Google Cloud Storage (GCS)", name: "Google Cloud Storage (GCS)", provider: "gcp" }
+    ];
+
+    const NDR_PLATFORMS = [
+      { id: "Vectra AI", name: "Vectra AI", supportedClouds: ["AWS S3 with SSE-KMS / SSE-C", "Microsoft Azure Blob Storage"], url: "https://www.vectra.ai" },
+      { id: "Corelight", name: "Corelight", supportedClouds: ["AWS S3 with SSE-KMS / SSE-C", "Microsoft Azure Blob Storage", "Google Cloud Storage (GCS)"], url: "https://corelight.com" },
+      { id: "ExtraHop", name: "ExtraHop", supportedClouds: ["AWS S3 with SSE-KMS / SSE-C", "Microsoft Azure Blob Storage", "Google Cloud Storage (GCS)"], url: "https://extrahop.com" },
+      { id: "Darktrace", name: "Darktrace", supportedClouds: ["AWS S3 with SSE-KMS / SSE-C", "Microsoft Azure Blob Storage", "Google Cloud Storage (GCS)"], url: "https://darktrace.com" },
+      { id: "Gigamon", name: "Gigamon", supportedClouds: ["AWS S3 with SSE-KMS / SSE-C", "Microsoft Azure Blob Storage", "Google Cloud Storage (GCS)"], url: "https://www.gigamon.com" },
+      { id: "Splunk / SIEM", name: "Splunk / SIEM", supportedClouds: ["AWS S3 with SSE-KMS / SSE-C", "Microsoft Azure Blob Storage", "Google Cloud Storage (GCS)"], url: "https://www.splunk.com" },
+      { id: "Custom NDR / SIEM", name: "Custom NDR / SIEM", supportedClouds: ["AWS S3 with SSE-KMS / SSE-C", "Microsoft Azure Blob Storage", "Google Cloud Storage (GCS)"], url: "" }
+    ];
+
     // Defined immutable architectural constants (8 GB/user/month base pool)
     const CONSTANTS = {
       MAX_FLOW_DEPTH_MB: 64,        // Maximum captured data per TCP/UDP connection before closing tap
@@ -387,16 +404,16 @@
       seats: {
         id: "seats",
         label: "1. Licensed ZIA User Seats",
-        expected: "Total count of licensed Zscaler Internet Access (ZIA) user seats with ZCC. The ZIA Traffic Capture for NDR SKU requires a mandatory 1:1 seat match with the active ZIA tenant.",
+        expected: "Total count of licensed Zscaler Internet Access (ZIA) user seats with ZCC (aggregated license counts across the enterprise tenant). The ZIA Traffic Capture for NDR SKU requires a mandatory 1:1 seat match with the active ZIA tenant.",
         source: "ZIA Admin Portal (Administration > Company Profile > User Seats), Salesforce CPQ contract, or official ZIA Order Form.",
         impact: "Generates the baseline pooled capture quota: 8 GB/user/month (e.g. 5,000 seats = 40,000 GB / ~39.1 TB/month included tenant pool)."
       },
       authUsage: {
         id: "authUsage",
-        label: "2. Gross Authenticated ZCC Usage (GB/user/month)",
+        label: "2. ZCC Auth Usage (GB/user/month)",
         expected: "Average monthly outbound network traffic generated strictly by authenticated Zscaler Client Connector (ZCC) endpoints per user. Unauthenticated traffic, GRE tunnels, and guest Wi-Fi must NOT be included.",
         source: "Maestro > Account Explorer > Traffic > ZIA Auth (or ZIA Web Insights > Bandwidth tab filtered by Authenticated Users).",
-        impact: "Establishes gross authenticated baseline before deducting the 8 GB included SLA quota."
+        impact: "Establishes ZCC authenticated usage baseline before deducting the 8 GB included SLA quota."
       },
       streaming: {
         id: "streaming",
@@ -422,7 +439,7 @@
       ecosystem: {
         id: "ecosystem",
         label: "6. Ecosystem Destinations (Cloud & NDR)",
-        expected: "Customer designated cloud storage bucket (AWS S3 with SSE-KMS/SSE-C, Azure Blob, or GCS) and consuming NDR analytics engine (Vectra AI, Corelight, Darktrace, Gigamon, Splunk / SIEM).",
+        expected: "Customer designated cloud storage bucket (AWS S3 with SSE-KMS/SSE-C, Azure Blob, or GCS) and consuming NDR analytics engine (Vectra AI, Corelight, ExtraHop, Darktrace, Gigamon, Splunk / SIEM). Vectra AI supports AWS and Azure only; Corelight and ExtraHop support AWS, Azure, and GCP.",
         source: "Enterprise Cloud Infrastructure & Security Operations teams.",
         impact: "Governs IAM bucket write permissions, KMS encryption policies, and Layer 2 synthetic header framing in PCAPNG files."
       }
@@ -684,10 +701,7 @@
 
                   <div className="space-y-2 text-xs text-slate-700 leading-relaxed">
                     <p>
-                      <strong>Why Unauthenticated Traffic is Excluded:</strong> For the moment, the ZIA Cloud Backend currently does not support this.
-                    </p>
-                    <p>
-                      <strong>Customer Requests:</strong> If a customer is requesting to include this capture, contact PM for directions.
+                      <strong>Customer Requests:</strong> If a customer is requesting to include unauthenticated or GRE/IPsec tunnel traffic in packet capture, contact Product Management for scoping directions and guidance.
                     </p>
                   </div>
                 </div>
@@ -1078,6 +1092,14 @@
       const [cloudStorageDest, setCloudStorageDest] = useState("AWS S3 with SSE-KMS / SSE-C");
       const [ndrPlatform, setNdrPlatform] = useState("Vectra AI");
 
+      const handleNdrChange = (newPlatform) => {
+        setNdrPlatform(newPlatform);
+        const platformDef = NDR_PLATFORMS.find(p => p.name === newPlatform);
+        if (platformDef && !platformDef.supportedClouds.includes(cloudStorageDest)) {
+          setCloudStorageDest(platformDef.supportedClouds[0]);
+        }
+      };
+
       // Modal & Notification States
       const [showHelpModal, setShowHelpModal] = useState(false);
       const [showAboutModal, setShowAboutModal] = useState(false);
@@ -1196,7 +1218,7 @@ Target NDR Platform:           ${ndrPlatform}
 
 1. SIZING INPUTS & BASELINE DATA
 • Licensed ZIA User Seats:       ${formatNum(calcs.safeSeats)} seats (1:1 ZIA Match)
-• Gross Authenticated Usage:     ${formatNum(calcs.safeGrossAuth, 1)} GB/user/month (${formatNum(calcs.totalGrossAuthGb, 0)} GB/month total)
+• ZCC Authenticated Usage:     ${formatNum(calcs.safeGrossAuth, 1)} GB/user/month (${formatNum(calcs.totalGrossAuthGb, 0)} GB/month total)
 • Included Base Quota:           8.0 GB/user/month (${formatNum(calcs.totalBasePoolGb)} GB/month tenant pool)
 • Streaming Media Bypass:        -${formatNum(calcs.safeStreaming, 1)} GB/user/month
 • Topology Factor Applied:       ${(calcs.selectedTopology.multiplier * 100).toFixed(0)}% (${calcs.selectedTopology.shortName})
@@ -1241,7 +1263,7 @@ Target NDR Platform:           ${ndrPlatform}
         <td style="padding: 3px 6px; font-weight: bold; width: 15%;">${formatNum(calcs.totalBasePoolGb)} GB/mo (8 GB/seat)</td>
       </tr>
       <tr style="background-color: #f8fafc;">
-        <td style="padding: 3px 6px; color: #475569;"><strong>Gross Auth Traffic:</strong></td>
+        <td style="padding: 3px 6px; color: #475569;"><strong>ZCC Auth Traffic:</strong></td>
         <td style="padding: 3px 6px; font-weight: bold;">${formatNum(calcs.safeGrossAuth, 1)} GB/user/mo</td>
         <td style="padding: 3px 6px; color: #475569;"><strong>Streaming Media Bypass:</strong></td>
         <td style="padding: 3px 6px; font-weight: bold;">-${formatNum(calcs.safeStreaming, 1)} GB/user/mo</td>
@@ -1365,8 +1387,8 @@ Target NDR Platform:           ${ndrPlatform}
           ["Topology Multiplier", `${(calcs.selectedTopology.multiplier * 100).toFixed(0)}%`],
           ["Consuming NDR Platform", ndrPlatform],
           ["Cloud Storage Destination", cloudStorageDest],
-          ["Gross ZIA Auth Usage (GB/user/mo)", calcs.safeGrossAuth],
-          ["Total Monthly Gross Auth (GB)", calcs.totalGrossAuthGb],
+          ["ZCC Auth Usage (GB/user/mo)", calcs.safeGrossAuth],
+          ["Total Monthly ZCC Auth (GB)", calcs.totalGrossAuthGb],
           ["Streaming Media Bypass (GB/user/mo)", calcs.safeStreaming],
           ["Included Base SLA Quota (GB/mo)", calcs.totalBasePoolGb],
           ["Net Baseline Overage (GB/user/mo)", calcs.netBaselinePerUser],
@@ -1566,7 +1588,7 @@ Target NDR Platform:           ${ndrPlatform}
   <div class="section-title">1. Sizing Inputs & Baseline Data</div>
   <div class="data-grid">
     <div class="data-item"><span class="data-label">Licensed ZIA User Seats:</span><span class="data-val">${formatNum(calcs.safeSeats)} seats</span></div>
-    <div class="data-item"><span class="data-label">Gross Auth Usage:</span><span class="data-val">${formatNum(calcs.safeGrossAuth, 1)} GB / user / mo</span></div>
+    <div class="data-item"><span class="data-label">ZCC Auth Usage:</span><span class="data-val">${formatNum(calcs.safeGrossAuth, 1)} GB / user / mo</span></div>
     <div class="data-item"><span class="data-label">Included Base Quota:</span><span class="data-val">8.0 GB / user / mo (${formatNum(calcs.totalBasePoolGb)} GB/mo pool)</span></div>
     <div class="data-item"><span class="data-label">Streaming Media Bypass:</span><span class="data-val">-${formatNum(calcs.safeStreaming, 1)} GB / user / mo</span></div>
     <div class="data-item"><span class="data-label">Topology Factor Applied:</span><span class="data-val">${(calcs.selectedTopology.multiplier * 100).toFixed(0)}% (${calcs.selectedTopology.shortName})</span></div>
@@ -1842,7 +1864,7 @@ Target NDR Platform:           ${ndrPlatform}
                     <div className="flex items-center justify-between">
                       <div className="flex items-center space-x-1.5">
                         <label className="text-sm font-bold text-slate-800">
-                          2. Gross Auth Usage (G)
+                          2. ZCC Auth Usage (U)
                         </label>
                         <button
                           type="button"
@@ -2007,7 +2029,7 @@ Target NDR Platform:           ${ndrPlatform}
                       {formatNum(calcs.netBaselinePerUser, 1)} <span className="text-xs font-normal text-slate-500">GB/user</span>
                     </div>
                     <p className="text-[11px] text-slate-500">
-                      Gross {calcs.safeGrossAuth} GB - 8 GB Base SLA included with SKU 1.
+                      ZCC Auth {calcs.safeGrossAuth} GB - 8 GB Base SLA included with SKU 1.
                     </p>
                   </div>
 
@@ -2140,29 +2162,52 @@ Target NDR Platform:           ${ndrPlatform}
                         onChange={(e) => setCloudStorageDest(e.target.value)}
                         className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded font-semibold bg-white text-slate-800 focus:border-blue-500 focus:outline-none"
                       >
-                        <option value="AWS S3 with SSE-KMS / SSE-C">AWS S3 (SSE-KMS / SSE-C)</option>
-                        <option value="Microsoft Azure Blob Storage">Microsoft Azure Blob Storage</option>
-                        <option value="Google Cloud Storage (GCS)">Google Cloud Storage (GCS)</option>
+                        {(() => {
+                          const platformDef = NDR_PLATFORMS.find(p => p.name === ndrPlatform);
+                          const supported = platformDef ? platformDef.supportedClouds : ALL_CLOUD_STORAGE.map(s => s.id);
+                          return ALL_CLOUD_STORAGE
+                            .filter(storage => supported.includes(storage.id))
+                            .map(storage => (
+                              <option key={storage.id} value={storage.id}>{storage.name}</option>
+                            ));
+                        })()}
                       </select>
-                      <p className="text-[11px] text-slate-600">Where Service Edge streams PCAPNG files.</p>
+                      <p className="text-[11px] text-slate-600">
+                        {ndrPlatform === "Vectra AI" 
+                          ? "Vectra supports AWS & Azure only (GCP excluded)." 
+                          : "Where Service Edge streams PCAPNG files."}
+                      </p>
                     </div>
 
                     {/* Consuming NDR Platform */}
                     <div className="space-y-1.5 bg-white p-3 rounded-lg border border-blue-100 shadow-2xs">
-                      <label className="block text-xs font-bold text-slate-800">
-                        Consuming NDR Engine
-                      </label>
+                      <div className="flex items-center justify-between">
+                        <label className="block text-xs font-bold text-slate-800">
+                          Consuming NDR Engine
+                        </label>
+                        {(() => {
+                          const currentNDR = NDR_PLATFORMS.find(p => p.name === ndrPlatform);
+                          return currentNDR && currentNDR.url ? (
+                            <a 
+                              href={currentNDR.url} 
+                              target="_blank" 
+                              rel="noopener noreferrer" 
+                              className="text-[10px] text-blue-600 hover:text-blue-800 hover:underline inline-flex items-center space-x-0.5"
+                            >
+                              <span>{currentNDR.name} docs</span>
+                              <Icon name="external-link" className="w-2.5 h-2.5" />
+                            </a>
+                          ) : null;
+                        })()}
+                      </div>
                       <select 
                         value={ndrPlatform} 
-                        onChange={(e) => setNdrPlatform(e.target.value)}
+                        onChange={(e) => handleNdrChange(e.target.value)}
                         className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded font-semibold bg-white text-slate-800 focus:border-blue-500 focus:outline-none"
                       >
-                        <option value="Vectra AI">Vectra AI</option>
-                        <option value="Corelight">Corelight</option>
-                        <option value="Darktrace">Darktrace</option>
-                        <option value="Gigamon">Gigamon</option>
-                        <option value="Splunk / SIEM">Splunk / SIEM</option>
-                        <option value="Custom NDR / SIEM">Custom NDR / SIEM</option>
+                        {NDR_PLATFORMS.map(p => (
+                          <option key={p.id} value={p.name}>{p.name}</option>
+                        ))}
                       </select>
                       <p className="text-[11px] text-slate-600">Analytics platform reading bucket PCAPNGs.</p>
                     </div>
