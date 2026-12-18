@@ -835,13 +835,18 @@
       );
     }
 
-    // Print / PDF Scoping Report Modal
-    function PrintModal({ isOpen, onClose, onPrint, customerName, setCustomerName, aeSeName, setAeSeName, reportDate, setReportDate }) {
+    // Print / PDF & Scoping Report Modal
+    function PrintModal({ isOpen, onClose, onPrint, onCopy, customerName, setCustomerName, aeSeName, setAeSeName, reportDate, setReportDate }) {
       if (!isOpen) return null;
 
       const handleSubmit = (e) => {
         e.preventDefault();
         onPrint();
+      };
+
+      const handleCopyAndClose = () => {
+        if (onCopy) onCopy();
+        onClose();
       };
 
       return (
@@ -851,7 +856,7 @@
             <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
               <div className="flex items-center space-x-2 text-slate-900">
                 <Icon name="printer" className="w-4 h-4 text-blue-600" />
-                <h3 className="text-base font-bold tracking-tight">Print Executive Scoping Report</h3>
+                <h3 className="text-base font-bold tracking-tight">Executive Sizing Brief & PDF Report</h3>
               </div>
               <button
                 onClick={onClose}
@@ -865,22 +870,23 @@
             {/* Modal Body / Form */}
             <form onSubmit={handleSubmit} className="p-5 space-y-4 text-sm text-slate-700">
               <p className="text-xs text-slate-600">
-                Add optional customer and account team details to personalize the executive printable brief. Zero data is persisted or stored.
+                Add optional customer name, Federal A-Record (e.g. A0085 for AO Courts), and AE / SE attribution. Zero data is stored.
               </p>
 
               <div className="space-y-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-800 mb-1">
-                    Customer / Account Name
+                    Customer Name / A-Record
                   </label>
                   <input
                     type="text"
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
-                    placeholder="e.g. Acme Corporation or Dept of Energy"
+                    placeholder="e.g. Acme Corp, Dept of Energy, or A0085"
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-hidden font-medium"
                     autoFocus
                   />
+                  <span className="text-[11px] text-slate-500 block mt-0.5">Supports Commercial account names or Federal Anonymous A-Records (e.g. A0085).</span>
                 </div>
 
                 <div>
@@ -910,21 +916,32 @@
               </div>
 
               {/* Modal Footer */}
-              <div className="pt-3 border-t border-slate-200 flex items-center justify-end space-x-2">
+              <div className="pt-3 border-t border-slate-200 flex items-center justify-between">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-lg border border-slate-300 transition"
+                  className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg border border-slate-300 transition"
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-[#0073e6] hover:bg-[#005bb5] text-white text-sm font-semibold rounded-lg transition shadow-xs flex items-center space-x-1.5"
-                >
-                  <Icon name="printer" className="w-4 h-4" />
-                  <span>Generate & Print PDF</span>
-                </button>
+                <div className="flex items-center space-x-2">
+                  <button
+                    type="button"
+                    onClick={handleCopyAndClose}
+                    className="px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg border border-slate-300 transition shadow-2xs flex items-center space-x-1"
+                    title="Copy formatted brief to clipboard"
+                  >
+                    <Icon name="copy" className="w-3.5 h-3.5" />
+                    <span>Copy Brief</span>
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-3.5 py-1.5 bg-[#0073e6] hover:bg-[#005bb5] text-white text-xs font-semibold rounded-lg transition shadow-xs flex items-center space-x-1"
+                  >
+                    <Icon name="printer" className="w-3.5 h-3.5" />
+                    <span>Print PDF</span>
+                  </button>
+                </div>
               </div>
             </form>
           </div>
@@ -1055,9 +1072,11 @@
       // Dual-Format Clipboard Brief (Plaintext + Rich-Text HTML)
       const handleCopyClipboard = () => {
         const plainTextSummary = `ZSCALER PCAP 3.0 (TRAFFIC CAPTURE FOR NDR) - SIZING & BOM SPECIFICATION
-Date: ${new Date().toISOString().slice(0, 10)}
-Target NDR Platform:   ${ndrPlatform}
-Deployment Topology:   ${calcs.selectedTopology.shortName} (${(calcs.selectedTopology.multiplier * 100).toFixed(0)}% Multiplier)
+Date:                          ${reportDate || new Date().toISOString().slice(0, 10)}
+Customer / A-Record:           ${customerName ? customerName : 'Enterprise / Federal Account'}
+Prepared By (AE/SE):           ${aeSeName ? aeSeName : 'Zscaler Solutions Architecture'}
+Deployment Topology:           ${calcs.selectedTopology.shortName} (${(calcs.selectedTopology.multiplier * 100).toFixed(0)}% Multiplier)
+Target NDR Platform:           ${ndrPlatform}
 
 1. SIZING INPUTS & BASELINE DATA
 • Licensed ZIA User Seats:       ${formatNum(calcs.safeSeats)} seats (1:1 ZIA Match)
@@ -1067,7 +1086,7 @@ Deployment Topology:   ${calcs.selectedTopology.shortName} (${(calcs.selectedTop
 • Topology Factor Applied:       ${(calcs.selectedTopology.multiplier * 100).toFixed(0)}% (${calcs.selectedTopology.shortName})
 • Calculated Billable Extra:     ${calcs.extraGbPerUser.toFixed(2)} Extra GB/user/month (${formatNum(calcs.totalExtraGb)} Total Extra GB/mo)
 
-2. OFFICIAL BILL OF MATERIALS (BOM)
+2. OFFICIAL BILL OF MATERIALS
 [SKU 1] ZIA_TRAFFIC_CAPTURE_ADVANCE
 • Product:       ZIA Traffic Capture for NDR (PCAP 3.0)
 • Quantity:      ${formatNum(calcs.safeSeats)}
@@ -1088,11 +1107,13 @@ Deployment Topology:   ${calcs.selectedTopology.shortName} (${(calcs.selectedTop
   <h2 style="color: #0073e6; margin-bottom: 2px; font-size: 15px; border-bottom: 2px solid #0073e6; padding-bottom: 4px;">
     Zscaler PCAP 3.0 (Traffic Capture for NDR) - Sizing & BOM Specification
   </h2>
-  <p style="color: #64748b; font-size: 11px; margin: 3px 0 10px 0;">
-    <strong>Date:</strong> ${new Date().toISOString().slice(0, 10)} &nbsp;|&nbsp; 
-    <strong>Topology:</strong> ${calcs.selectedTopology.shortName} (${(calcs.selectedTopology.multiplier * 100).toFixed(0)}%) &nbsp;|&nbsp; 
-    <strong>Target NDR:</strong> ${ndrPlatform}
-  </p>
+  
+  <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 6px 10px; margin: 6px 0 10px 0; font-size: 11px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px;">
+    <div><strong style="color: #64748b;">Customer / A-Record:</strong> <span style="font-weight: bold; color: #0f172a;">${customerName || 'Enterprise / Federal Account'}</span></div>
+    <div><strong style="color: #64748b;">Deployment Topology:</strong> <span style="font-weight: bold; color: #0f172a;">${calcs.selectedTopology.shortName} (${(calcs.selectedTopology.multiplier * 100).toFixed(0)}%)</span></div>
+    <div><strong style="color: #64748b;">Prepared By (AE/SE):</strong> <span style="font-weight: bold; color: #0f172a;">${aeSeName || 'Zscaler Solutions Architecture'}</span></div>
+    <div><strong style="color: #64748b;">Target NDR / Date:</strong> <span style="font-weight: bold; color: #0f172a;">${ndrPlatform} &nbsp;|&nbsp; ${reportDate || new Date().toISOString().slice(0, 10)}</span></div>
+  </div>
 
   <h3 style="color: #0f172a; font-size: 12px; margin: 8px 0 4px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 2px; text-transform: uppercase; letter-spacing: 0.5px;">1. Sizing Inputs & Baseline Data</h3>
   <table style="width: 100%; border-collapse: collapse; font-size: 11px; margin: 4px 0 10px 0;">
@@ -1412,7 +1433,7 @@ Deployment Topology:   ${calcs.selectedTopology.shortName} (${(calcs.selectedTop
   </div>
 
   <div class="meta-box">
-    <div class="meta-row"><span class="meta-label">Customer / Account:</span><span class="meta-val">${customerName || 'Enterprise / Federal Account'}</span></div>
+    <div class="meta-row"><span class="meta-label">Customer / A-Record:</span><span class="meta-val">${customerName || 'Enterprise / Federal Account'}</span></div>
     <div class="meta-row"><span class="meta-label">Deployment Topology:</span><span class="meta-val">${calcs.selectedTopology.shortName} (${(calcs.selectedTopology.multiplier * 100).toFixed(0)}% Multiplier)</span></div>
     <div class="meta-row"><span class="meta-label">Prepared By (AE/SE):</span><span class="meta-val">${aeSeName || 'Zscaler Solutions Architecture'}</span></div>
     <div class="meta-row"><span class="meta-label">Target NDR Engine:</span><span class="meta-val">${ndrPlatform}</span></div>
@@ -1492,6 +1513,7 @@ Deployment Topology:   ${calcs.selectedTopology.shortName} (${(calcs.selectedTop
               isOpen={showPrintModal}
               onClose={() => setShowPrintModal(false)}
               onPrint={handlePrintReport}
+              onCopy={handleCopyClipboard}
               customerName={customerName}
               setCustomerName={setCustomerName}
               aeSeName={aeSeName}
