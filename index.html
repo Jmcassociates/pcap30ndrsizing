@@ -835,6 +835,103 @@
       );
     }
 
+    // Print / PDF Scoping Report Modal
+    function PrintModal({ isOpen, onClose, onPrint, customerName, setCustomerName, aeSeName, setAeSeName, reportDate, setReportDate }) {
+      if (!isOpen) return null;
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        onPrint();
+      };
+
+      return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fade-in no-print">
+          <div className="bg-white rounded-xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden">
+            {/* Modal Header */}
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <div className="flex items-center space-x-2 text-slate-900">
+                <Icon name="printer" className="w-4 h-4 text-blue-600" />
+                <h3 className="text-base font-bold tracking-tight">Print Executive Scoping Report</h3>
+              </div>
+              <button
+                onClick={onClose}
+                className="text-slate-400 hover:text-slate-700 p-1 rounded transition"
+                title="Close modal"
+              >
+                <Icon name="x" className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Modal Body / Form */}
+            <form onSubmit={handleSubmit} className="p-5 space-y-4 text-sm text-slate-700">
+              <p className="text-xs text-slate-600">
+                Add optional customer and account team details to personalize the executive printable brief. Zero data is persisted or stored.
+              </p>
+
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                    Customer / Account Name
+                  </label>
+                  <input
+                    type="text"
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    placeholder="e.g. Acme Corporation or Dept of Energy"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-hidden font-medium"
+                    autoFocus
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                    Prepared By (AE / SE Name)
+                  </label>
+                  <input
+                    type="text"
+                    value={aeSeName}
+                    onChange={(e) => setAeSeName(e.target.value)}
+                    placeholder="e.g. James McCabe (SE) / Sarah Jenkins (AE)"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-hidden font-medium"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                    Report Date
+                  </label>
+                  <input
+                    type="text"
+                    value={reportDate}
+                    onChange={(e) => setReportDate(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-hidden font-mono text-xs"
+                  />
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="pt-3 border-t border-slate-200 flex items-center justify-end space-x-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-lg border border-slate-300 transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-[#0073e6] hover:bg-[#005bb5] text-white text-sm font-semibold rounded-lg transition shadow-xs flex items-center space-x-1.5"
+                >
+                  <Icon name="printer" className="w-4 h-4" />
+                  <span>Generate & Print PDF</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
     // Main Application Root Component orchestrating 3-Topology Logic and CPQ BOM Output
     function App() {
       // Contextual In-Line Help State
@@ -857,6 +954,10 @@
       // Modal & Notification States
       const [showHelpModal, setShowHelpModal] = useState(false);
       const [showAboutModal, setShowAboutModal] = useState(false);
+      const [showPrintModal, setShowPrintModal] = useState(false);
+      const [customerName, setCustomerName] = useState("");
+      const [aeSeName, setAeSeName] = useState("");
+      const [reportDate, setReportDate] = useState(() => new Date().toISOString().slice(0, 10));
       const [copyStatus, setCopyStatus] = useState(false);
       const [toastMsg, setToastMsg] = useState(null);
 
@@ -1151,11 +1252,273 @@ Deployment Topology:   ${calcs.selectedTopology.name}
         showToast("BOM CSV exported successfully.");
       };
 
+      const handlePrintReport = () => {
+        setShowPrintModal(false);
+        const printWindow = window.open('', '_blank', 'width=850,height=900');
+        if (!printWindow) {
+          window.print();
+          return;
+        }
+
+        const reportHtml = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Zscaler PCAP 3.0 Sizing Brief - ${customerName ? customerName : 'Executive Report'}</title>
+  <style>
+    @page { size: letter portrait; margin: 0.5in; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      color: #0f172a;
+      line-height: 1.45;
+      font-size: 11pt;
+      margin: 0;
+      padding: 0;
+      background: #ffffff;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .header {
+      border-bottom: 2.5px solid #0073e6;
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+    }
+    .title {
+      font-size: 15pt;
+      font-weight: 700;
+      color: #0073e6;
+      margin: 0;
+    }
+    .subtitle {
+      font-size: 9.5pt;
+      color: #64748b;
+      margin-top: 2px;
+    }
+    .badge {
+      font-size: 8.5pt;
+      font-weight: 700;
+      color: #004891;
+      background: #e0effe;
+      border: 1px solid #b9dffe;
+      padding: 2px 8px;
+      border-radius: 4px;
+      display: inline-block;
+    }
+    .meta-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px 16px;
+      font-size: 9.5pt;
+    }
+    .meta-row { display: flex; justify-content: space-between; }
+    .meta-label { color: #64748b; font-weight: 500; }
+    .meta-val { color: #0f172a; font-weight: 700; }
+    h3 {
+      font-size: 10.5pt;
+      font-weight: 700;
+      color: #0f172a;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 3px;
+      margin: 10px 0 6px 0;
+    }
+    ul {
+      margin: 3px 0 8px 0;
+      padding-left: 18px;
+      color: #334155;
+      font-size: 9.5pt;
+    }
+    li { margin-bottom: 3px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 9pt;
+      margin: 6px 0 10px 0;
+      text-align: left;
+    }
+    th {
+      background-color: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      padding: 6px 8px;
+      font-weight: 700;
+      color: #1e293b;
+    }
+    td {
+      border: 1px solid #e2e8f0;
+      padding: 6px 8px;
+    }
+    .sku-code {
+      font-family: monospace;
+      font-weight: 700;
+      color: #005bb5;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 8px 0 12px 0;
+    }
+    .kpi-card {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 8px;
+      background: #ffffff;
+      text-align: center;
+    }
+    .kpi-label { font-size: 7.5pt; color: #64748b; font-weight: 600; text-transform: uppercase; }
+    .kpi-val { font-size: 12pt; font-weight: 700; color: #0073e6; margin-top: 2px; }
+    .kpi-sub { font-size: 7.5pt; color: #475569; }
+    .footer {
+      border-top: 1px solid #cbd5e1;
+      margin-top: 14px;
+      padding-top: 6px;
+      font-size: 8pt;
+      color: #64748b;
+      display: flex;
+      justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <div class="title">Zscaler PCAP 3.0 (Traffic Capture for NDR)</div>
+      <div class="subtitle">Official Sizing & CPQ Bill of Materials (BOM) Specification</div>
+    </div>
+    <div style="text-align: right;">
+      <span class="badge">Enterprise SE Sizing Brief</span>
+      <div style="font-size: 8pt; color: #64748b; margin-top: 2px;">Generated: ${reportDate}</div>
+    </div>
+  </div>
+
+  <div class="meta-box">
+    <div class="meta-row"><span class="meta-label">Customer / Account:</span><span class="meta-val">${customerName || 'Enterprise / Federal Account'}</span></div>
+    <div class="meta-row"><span class="meta-label">Deployment Topology:</span><span class="meta-val">${calcs.selectedTopology.name}</span></div>
+    <div class="meta-row"><span class="meta-label">Prepared By (AE/SE):</span><span class="meta-val">${aeSeName || 'Zscaler Solutions Architecture'}</span></div>
+    <div class="meta-row"><span class="meta-label">Target NDR Engine:</span><span class="meta-val">${ndrPlatform}</span></div>
+    <div class="meta-row"><span class="meta-label">Report Date:</span><span class="meta-val">${reportDate}</span></div>
+    <div class="meta-row"><span class="meta-label">Cloud Storage Target:</span><span class="meta-val">${cloudStorageDest} (${calcs.safeRetention === 0 ? '0 Days - Ephemeral NDR' : `${calcs.safeRetention} Days Retention`})</span></div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Included Base Pool</div>
+      <div class="kpi-val">${formatNum(calcs.totalBasePoolGb)} GB</div>
+      <div class="kpi-sub">8 GB/User Base SLA</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Add-On Per User</div>
+      <div class="kpi-val">${calcs.extraGbPerUser.toFixed(2)} GB</div>
+      <div class="kpi-sub">Monthly extra per seat</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">CPQ Extra SKU Qty</div>
+      <div class="kpi-val" style="color: ${calcs.totalExtraGb > 0 ? '#b45309' : '#15803d'};">${formatNum(calcs.totalExtraGb)}</div>
+      <div class="kpi-sub">${calcs.totalExtraGb > 0 ? 'Units required' : '$0 Overage (Included)'}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Cloud Bucket Size</div>
+      <div class="kpi-val" style="color: #475569;">${calcs.hotStorageTb.toFixed(2)} TB</div>
+      <div class="kpi-sub">${calcs.safeRetention === 0 ? '$0/mo Ephemeral' : `~$${calcs.monthlyStorageCost.toFixed(2)}/mo`}</div>
+    </div>
+  </div>
+
+  <h3>1. Authenticated Telemetry & Discovery Baseline</h3>
+  <ul>
+    <li><strong>Licensed ZIA User Seats:</strong> ${formatNum(calcs.safeSeats)} seats (1:1 Tenant Match)</li>
+    <li><strong>Gross ZIA Authenticated Usage:</strong> ${formatNum(calcs.safeGrossAuth, 1)} GB/user/month (${formatNum(calcs.totalGrossAuthGb, 0)} GB/month total authenticated wire)</li>
+    <li><strong>Streaming Protocol Deduction:</strong> -${formatNum(calcs.safeStreaming, 1)} GB/user/month (Network App Category = Streaming Media bypass)</li>
+    <li><strong>Deployment Architecture:</strong> ${calcs.selectedTopology.shortName} (${(calcs.selectedTopology.multiplier * 100).toFixed(0)}% Multiplier applied)</li>
+    <li><strong>Storage Retention Window:</strong> ${calcs.safeRetention === 0 ? '0 Days (Ephemeral NDR Passthrough - S3 purges within 24-72 hrs)' : `${calcs.safeRetention} Days (${calcs.hotStorageTb.toFixed(2)} TB Rolling Hot Storage)`}</li>
+  </ul>
+
+  <h3>2. Sizing Derivation Funnel (Step-by-Step)</h3>
+  <ul>
+    <li><strong>Included Base SLA Quota:</strong> 8.0 GB / user / month (${formatNum(calcs.totalBasePoolGb)} GB/month shared enterprise tenant pool)</li>
+    <li><strong>Step 1 (Net Baseline):</strong> ${formatNum(calcs.netBaselinePerUser, 1)} GB/user/month (Gross ${calcs.safeGrossAuth} GB - 8 GB Base SLA)</li>
+    <li><strong>Step 2 (Streaming Deduction):</strong> ${formatNum(calcs.eligibleExtraPerUser, 1)} GB/user/month eligible extra volume</li>
+    <li><strong>Step 3 (Topology Multiplier):</strong> ${(calcs.selectedTopology.multiplier * 100).toFixed(0)}% applied (${calcs.selectedTopology.desc})</li>
+    <li><strong>Step 4 (Final Extra Add-On):</strong> <strong>${calcs.extraGbPerUser.toFixed(2)} Extra GB / user / month</strong> (${formatNum(calcs.totalExtraGb)} Total Add-On Units)</li>
+  </ul>
+
+  <h3>3. Official CPQ Bill of Materials (BOM)</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>SKU Part Number</th>
+        <th>Product Description</th>
+        <th style="text-align: right;">Quantity</th>
+        <th>Licensing Basis</th>
+        <th>Order Justification</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="sku-code">ZIA_TRAFFIC_CAPTURE_ADVANCE</td>
+        <td>ZIA Traffic Capture for NDR (PCAP 3.0)</td>
+        <td style="text-align: right; font-weight: bold;">${formatNum(calcs.safeSeats)}</td>
+        <td>Annual Per-User (1:1 ZIA Seat Match)</td>
+        <td>Includes ${formatNum(calcs.totalBasePoolGb)} GB/mo base tenant pool (${CONSTANTS.BASE_POOL_GB_PER_USER} GB/seat)</td>
+      </tr>
+      <tr style="background-color: #f8fafc;">
+        <td class="sku-code">ZIA-TRAFFIC-CAP-EXTRAGB-PRE</td>
+        <td>ZIA Traffic Capture Extra Capacity Add-On</td>
+        <td style="text-align: right; font-weight: bold; color: ${calcs.totalExtraGb > 0 ? '#b45309' : '#15803d'};">${formatNum(calcs.totalExtraGb)}</td>
+        <td>Monthly Pooled GB Add-On</td>
+        <td>${calcs.totalExtraGb > 0 ? `+${calcs.extraGbPerUser.toFixed(2)} GB/user/mo (+${formatNum(calcs.totalExtraGb)} GB/mo tenant pool) for ${calcs.selectedTopology.shortName}` : '0 GB required - 100% covered by 8 GB Base SLA or On-Prem PZEN'}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>4. Mandatory Sizing Directives & Architectural Constraints</h3>
+  <ul>
+    <li><strong>Authenticated ZCC Only:</strong> Sized strictly for authenticated user traffic forwarded via Zscaler Client Connector (source: Maestro Account Explorer > Traffic > ZIA Auth).</li>
+    <li><strong>Unauthenticated Traffic Policy:</strong> Unauthenticated/GRE traffic currently unsupported on ZIA Cloud Backend; contact PM for directions if requested.</li>
+    <li><strong>64 MB Flow Depth:</strong> Service Edge truncates flows at 64 MB while saving 100% of threat forensics (TCP/TLS/HTTP/L7 metadata).</li>
+    <li><strong>Storage Economics:</strong> In standard NDR architectures, cloud storage functions as an ephemeral 24-72 hr queue (near-$0 S3 overhead). S3 storage is only material for long-term SOC compliance retention.</li>
+  </ul>
+
+  <div class="footer">
+    <span>Zscaler PCAP 3.0 Sizing Calculator • Confidential Sales Engineering Brief</span>
+    <span>https://github.com/Jmcassociates/pcap30ndrsizing</span>
+  </div>
+</body>
+</html>`;
+
+        printWindow.document.open();
+        printWindow.document.write(reportHtml);
+        printWindow.document.close();
+        printWindow.focus();
+        setTimeout(() => {
+          printWindow.print();
+        }, 250);
+      };
+
       return (
         <div className="min-h-screen bg-[#f8fafc] text-slate-800 flex flex-col justify-between">
           <div>
             {/* User Guide & Architecture Manual Modal */}
             <HelpModal isOpen={showHelpModal} onClose={() => setShowHelpModal(false)} />
+
+            {/* Print / PDF Scoping Report Modal */}
+            <PrintModal
+              isOpen={showPrintModal}
+              onClose={() => setShowPrintModal(false)}
+              onPrint={handlePrintReport}
+              customerName={customerName}
+              setCustomerName={setCustomerName}
+              aeSeName={aeSeName}
+              setAeSeName={setAeSeName}
+              reportDate={reportDate}
+              setReportDate={setReportDate}
+            />
 
             {/* About Developer & Specification Modal */}
             <AboutModal isOpen={showAboutModal} onClose={() => setShowAboutModal(false)} />
@@ -1230,6 +1593,14 @@ Deployment Topology:   ${calcs.selectedTopology.name}
                   >
                     <Icon name="download" className="w-3.5 h-3.5" />
                     <span>Export CSV</span>
+                  </button>
+                  <button
+                    onClick={() => setShowPrintModal(true)}
+                    className="flex items-center space-x-1.5 px-3 py-1.5 text-sm font-semibold rounded-md bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 transition shadow-2xs"
+                    title="Generate executive printable PDF scoping brief with customer and AE/SE details"
+                  >
+                    <Icon name="printer" className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Print / PDF</span>
                   </button>
                 </div>
               </div>
@@ -1823,10 +2194,12 @@ Deployment Topology:   ${calcs.selectedTopology.name}
                       <span>Export CSV</span>
                     </button>
                     <button 
-                      onClick={() => window.print()}
-                      className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 font-semibold rounded-md transition shadow-2xs"
+                      onClick={() => setShowPrintModal(true)}
+                      className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 font-semibold rounded-md transition shadow-2xs flex items-center gap-1"
+                      title="Generate executive printable PDF scoping brief with customer and AE/SE details"
                     >
-                      🖨️ Print / PDF
+                      <Icon name="printer" className="w-3.5 h-3.5 text-slate-600" />
+                      <span>Print / PDF</span>
                     </button>
                   </div>
                 </div>
