@@ -1203,7 +1203,7 @@ Deployment Topology:   ${calcs.selectedTopology.name}
                       title="Open User Guide, Architectural Logic & Sizing Manual"
                     >
                       <Icon name="book-open" className="w-3.5 h-3.5 text-blue-600" />
-                      <span>Sizing Guide</span>
+                      <span>SE Field Guide</span>
                     </button>
                     <button
                       onClick={() => setShowAboutModal(true)}
@@ -1259,14 +1259,6 @@ Deployment Topology:   ${calcs.selectedTopology.name}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition border flex items-center gap-1.5 ${isAdvanced ? 'bg-blue-100 border-blue-300 text-blue-900' : 'bg-white border-blue-200 text-blue-700 hover:bg-slate-50'}`}
                   >
                     <span>{isAdvanced ? "⚙️ Advanced Overrides (Active)" : "⚡ Advanced Overrides"}</span>
-                  </button>
-                  <button
-                    onClick={() => setShowHelpModal(true)}
-                    className="px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg border border-slate-300 transition shadow-xs flex items-center space-x-1.5"
-                    title="Open Step-by-Step AE/SE Sizing Guide"
-                  >
-                    <Icon name="book-open" className="w-3.5 h-3.5 text-blue-600" />
-                    <span>SE Field Guide</span>
                   </button>
                 </div>
               </div>
