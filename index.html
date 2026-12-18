@@ -1057,24 +1057,17 @@
         const plainTextSummary = `ZSCALER PCAP 3.0 (TRAFFIC CAPTURE FOR NDR) - SIZING & BOM SPECIFICATION
 Date: ${new Date().toISOString().slice(0, 10)}
 Target NDR Platform:   ${ndrPlatform}
-Cloud Storage Target:  ${cloudStorageDest}
-Deployment Topology:   ${calcs.selectedTopology.name}
+Deployment Topology:   ${calcs.selectedTopology.shortName} (${(calcs.selectedTopology.multiplier * 100).toFixed(0)}% Multiplier)
 
-1. CUSTOMER AUTHENTICATED TELEMETRY (MAESTRO & WEB INSIGHTS)
-• Licensed ZIA User Seats:       ${formatNum(calcs.safeSeats)} seats
-• Gross ZIA Authenticated Usage: ${formatNum(calcs.safeGrossAuth, 1)} GB/user/month (${formatNum(calcs.totalGrossAuthGb, 0)} GB/month total)
-• Streaming Protocol Deduction:  -${formatNum(calcs.safeStreaming, 1)} GB/user/month (Network App = Streaming Media)
-• Deployment Architecture:       ${calcs.selectedTopology.shortName} (${(calcs.selectedTopology.multiplier * 100).toFixed(0)}% Multiplier)
-• Cloud Storage Retention:       ${calcs.safeRetention === 0 ? '0 Days (Ephemeral NDR Passthrough)' : `${calcs.safeRetention} Days`}
+1. SIZING INPUTS & BASELINE DATA
+• Licensed ZIA User Seats:       ${formatNum(calcs.safeSeats)} seats (1:1 ZIA Match)
+• Gross Authenticated Usage:     ${formatNum(calcs.safeGrossAuth, 1)} GB/user/month (${formatNum(calcs.totalGrossAuthGb, 0)} GB/month total)
+• Included Base Quota:           8.0 GB/user/month (${formatNum(calcs.totalBasePoolGb)} GB/month tenant pool)
+• Streaming Media Bypass:        -${formatNum(calcs.safeStreaming, 1)} GB/user/month
+• Topology Factor Applied:       ${(calcs.selectedTopology.multiplier * 100).toFixed(0)}% (${calcs.selectedTopology.shortName})
+• Calculated Billable Extra:     ${calcs.extraGbPerUser.toFixed(2)} Extra GB/user/month (${formatNum(calcs.totalExtraGb)} Total Extra GB/mo)
 
-2. OFFICIAL SIZING FUNNEL (STEP-BY-STEP)
-• Included Base SLA Quota:       8.0 GB/user/month (${formatNum(calcs.totalBasePoolGb)} GB/month tenant pool)
-• Step 1 (Net Baseline):         ${formatNum(calcs.netBaselinePerUser, 1)} GB/user/month (Gross ${calcs.safeGrossAuth} GB - 8 GB Base)
-• Step 2 (After Streaming Cut):  ${formatNum(calcs.eligibleExtraPerUser, 1)} GB/user/month eligible extra usage
-• Step 3 (Topology Multiplier):  ${(calcs.selectedTopology.multiplier * 100).toFixed(0)}% applied (64MB Flow Cutoff & Edge offload)
-• Final Billable Extra GB:       ${calcs.extraGbPerUser.toFixed(2)} Extra GB/user/month (${formatNum(calcs.totalExtraGb)} Total Extra GB/mo)
-
-3. OFFICIAL BILL OF MATERIALS (BOM)
+2. OFFICIAL BILL OF MATERIALS (BOM)
 [SKU 1] ZIA_TRAFFIC_CAPTURE_ADVANCE
 • Product:       ZIA Traffic Capture for NDR (PCAP 3.0)
 • Quantity:      ${formatNum(calcs.safeSeats)}
@@ -1085,76 +1078,78 @@ Deployment Topology:   ${calcs.selectedTopology.name}
 • Product:       ZIA Traffic Capture Extra Capacity Add-On
 • Quantity:      ${formatNum(calcs.totalExtraGb)} (${calcs.extraGbPerUser.toFixed(2)} GB/user/month)
 • Basis:         Monthly Pooled GB Add-On
-• Justification: ${calcs.totalExtraGb > 0 ? `+${calcs.extraGbPerUser.toFixed(2)} GB/user/mo (+${formatNum(calcs.totalExtraGb)} GB/mo tenant) required based on ${calcs.selectedTopology.shortName}` : `0 GB required (${calcs.selectedTopology.id === 'only_pzen' ? '100% PZEN On-Premises' : 'Fits inside 8 GB/user Base SLA'})`}
+• Justification: ${calcs.totalExtraGb > 0 ? `+${calcs.extraGbPerUser.toFixed(2)} GB/user/mo (+${formatNum(calcs.totalExtraGb)} GB/mo tenant) required for ${calcs.selectedTopology.shortName}` : '0 GB required (Covered by Base SLA or 100% PZEN)'}
 
-4. ARCHITECTURAL SIZING CAVEATS
-• Scope Boundary: Sized strictly for authenticated ZCC traffic from managed devices. Unauthenticated/GRE traffic excluded.
-• Flow Truncation: 64 MB ceiling terminates bulk data recording while preserving complete TLS/L7 forensic headers.
-• Edge Buffering: 0 local disk storage; maximum in-memory FIFO queue is 3 chunks (32 MB each) before direct streaming.`;
+3. SCOPE NOTES
+• Sized strictly for authenticated ZCC traffic from managed endpoints.
+• Mandatory 1:1 seat match with licensed ZIA user count.`;
 
-        const htmlSummary = `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f172a; max-width: 800px; line-height: 1.5; font-size: 13px;">
-  <h2 style="color: #0073e6; margin-bottom: 4px; font-size: 16px; border-bottom: 2px solid #0073e6; padding-bottom: 6px;">
+        const htmlSummary = `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f172a; max-width: 750px; line-height: 1.4; font-size: 12px;">
+  <h2 style="color: #0073e6; margin-bottom: 2px; font-size: 15px; border-bottom: 2px solid #0073e6; padding-bottom: 4px;">
     Zscaler PCAP 3.0 (Traffic Capture for NDR) - Sizing & BOM Specification
   </h2>
-  <p style="color: #64748b; font-size: 12px; margin: 4px 0 12px 0;">
+  <p style="color: #64748b; font-size: 11px; margin: 3px 0 10px 0;">
     <strong>Date:</strong> ${new Date().toISOString().slice(0, 10)} &nbsp;|&nbsp; 
-    <strong>Topology:</strong> ${calcs.selectedTopology.name} &nbsp;|&nbsp; 
+    <strong>Topology:</strong> ${calcs.selectedTopology.shortName} (${(calcs.selectedTopology.multiplier * 100).toFixed(0)}%) &nbsp;|&nbsp; 
     <strong>Target NDR:</strong> ${ndrPlatform}
   </p>
 
-  <h3 style="color: #0f172a; font-size: 14px; margin: 12px 0 6px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px;">1. Authenticated Telemetry & Topology</h3>
-  <ul style="margin: 4px 0 12px 0; padding-left: 18px; color: #334155;">
-    <li><strong>Licensed ZIA Seats:</strong> ${formatNum(calcs.safeSeats)} seats (1:1 Tenant Match)</li>
-    <li><strong>Gross ZIA Authenticated Usage:</strong> ${formatNum(calcs.safeGrossAuth, 1)} GB/user/month (${formatNum(calcs.totalGrossAuthGb, 0)} GB/month total)</li>
-    <li><strong>Streaming Protocol Deduction:</strong> -${formatNum(calcs.safeStreaming, 1)} GB/user/month (Web Insights Streaming Media)</li>
-    <li><strong>Deployment Architecture:</strong> ${calcs.selectedTopology.shortName} (${(calcs.selectedTopology.multiplier * 100).toFixed(0)}% Multiplier)</li>
-    <li><strong>Cloud Storage Retention:</strong> ${calcs.safeRetention === 0 ? '0 Days (Ephemeral NDR Passthrough)' : `${calcs.safeRetention} Days`}</li>
-  </ul>
-
-  <h3 style="color: #0f172a; font-size: 14px; margin: 12px 0 6px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px;">2. Official Sizing Derivation</h3>
-  <ul style="margin: 4px 0 12px 0; padding-left: 18px; color: #334155;">
-    <li><strong>Included Base SLA Quota:</strong> 8.0 GB/user/month (${formatNum(calcs.totalBasePoolGb)} GB/month tenant pool)</li>
-    <li><strong>Net Baseline Overage (Step 1):</strong> ${formatNum(calcs.netBaselinePerUser, 1)} GB/user/month</li>
-    <li><strong>Eligible Extra after Streaming (Step 2):</strong> ${formatNum(calcs.eligibleExtraPerUser, 1)} GB/user/month</li>
-    <li><strong>Topology Multiplier Applied (Step 3):</strong> ${(calcs.selectedTopology.multiplier * 100).toFixed(0)}% (64MB flow cutoff & edge offload)</li>
-    <li><strong>Calculated Extra Add-On (Step 4):</strong> <strong>${calcs.extraGbPerUser.toFixed(2)} Extra GB / user / month</strong> (${formatNum(calcs.totalExtraGb)} Total GB/mo)</li>
-  </ul>
-
-  <h3 style="color: #0f172a; font-size: 14px; margin: 12px 0 6px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px;">3. Official Bill of Materials (BOM)</h3>
-  <table style="width: 100%; border-collapse: collapse; font-size: 12px; margin: 8px 0 12px 0; text-align: left;">
-    <thead>
-      <tr style="background-color: #f1f5f9; border-bottom: 2px solid #cbd5e1;">
-        <th style="padding: 6px 8px; border: 1px solid #e2e8f0;">SKU Part Number</th>
-        <th style="padding: 6px 8px; border: 1px solid #e2e8f0;">Product Description</th>
-        <th style="padding: 6px 8px; border: 1px solid #e2e8f0; text-align: right;">Quantity</th>
-        <th style="padding: 6px 8px; border: 1px solid #e2e8f0;">Licensing Basis</th>
-        <th style="padding: 6px 8px; border: 1px solid #e2e8f0;">Order Justification</th>
-      </tr>
-    </thead>
+  <h3 style="color: #0f172a; font-size: 12px; margin: 8px 0 4px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 2px; text-transform: uppercase; letter-spacing: 0.5px;">1. Sizing Inputs & Baseline Data</h3>
+  <table style="width: 100%; border-collapse: collapse; font-size: 11px; margin: 4px 0 10px 0;">
     <tbody>
-      <tr style="border-bottom: 1px solid #e2e8f0;">
-        <td style="padding: 6px 8px; border: 1px solid #e2e8f0; font-family: monospace; font-weight: bold; color: #005bb5;">ZIA_TRAFFIC_CAPTURE_ADVANCE</td>
-        <td style="padding: 6px 8px; border: 1px solid #e2e8f0;">ZIA Traffic Capture for NDR (PCAP 3.0)</td>
-        <td style="padding: 6px 8px; border: 1px solid #e2e8f0; text-align: right; font-weight: bold;">${formatNum(calcs.safeSeats)}</td>
-        <td style="padding: 6px 8px; border: 1px solid #e2e8f0;">Annual Per-User (1:1 ZIA Match)</td>
-        <td style="padding: 6px 8px; border: 1px solid #e2e8f0;">Included ${formatNum(calcs.totalBasePoolGb)} GB/mo pool (${CONSTANTS.BASE_POOL_GB_PER_USER} GB/seat)</td>
+      <tr>
+        <td style="padding: 3px 6px; color: #475569; width: 35%;"><strong>Licensed ZIA Seats:</strong></td>
+        <td style="padding: 3px 6px; font-weight: bold; width: 15%;">${formatNum(calcs.safeSeats)} seats</td>
+        <td style="padding: 3px 6px; color: #475569; width: 35%;"><strong>Included Base Pool:</strong></td>
+        <td style="padding: 3px 6px; font-weight: bold; width: 15%;">${formatNum(calcs.totalBasePoolGb)} GB/mo (8 GB/seat)</td>
       </tr>
-      <tr style="border-bottom: 1px solid #e2e8f0; background-color: #f8fafc;">
-        <td style="padding: 6px 8px; border: 1px solid #e2e8f0; font-family: monospace; font-weight: bold; color: #005bb5;">ZIA-TRAFFIC-CAP-EXTRAGB-PRE</td>
-        <td style="padding: 6px 8px; border: 1px solid #e2e8f0;">ZIA Traffic Capture Extra Capacity Add-On</td>
-        <td style="padding: 6px 8px; border: 1px solid #e2e8f0; text-align: right; font-weight: bold; color: ${calcs.totalExtraGb > 0 ? '#b45309' : '#64748b'};">${formatNum(calcs.totalExtraGb)}</td>
-        <td style="padding: 6px 8px; border: 1px solid #e2e8f0;">Monthly Pooled GB Add-On</td>
-        <td style="padding: 6px 8px; border: 1px solid #e2e8f0;">${calcs.totalExtraGb > 0 ? `+${calcs.extraGbPerUser.toFixed(2)} GB/user/mo (+${formatNum(calcs.totalExtraGb)} GB/mo tenant pool)` : '0 GB required - Fits inside base pool or 100% PZEN'}</td>
+      <tr style="background-color: #f8fafc;">
+        <td style="padding: 3px 6px; color: #475569;"><strong>Gross Auth Traffic:</strong></td>
+        <td style="padding: 3px 6px; font-weight: bold;">${formatNum(calcs.safeGrossAuth, 1)} GB/user/mo</td>
+        <td style="padding: 3px 6px; color: #475569;"><strong>Streaming Media Bypass:</strong></td>
+        <td style="padding: 3px 6px; font-weight: bold;">-${formatNum(calcs.safeStreaming, 1)} GB/user/mo</td>
+      </tr>
+      <tr>
+        <td style="padding: 3px 6px; color: #475569;"><strong>Topology Factor:</strong></td>
+        <td style="padding: 3px 6px; font-weight: bold;">${(calcs.selectedTopology.multiplier * 100).toFixed(0)}% (${calcs.selectedTopology.shortName})</td>
+        <td style="padding: 3px 6px; color: #475569;"><strong>Billable Extra Required:</strong></td>
+        <td style="padding: 3px 6px; font-weight: bold; color: ${calcs.totalExtraGb > 0 ? '#b45309' : '#15803d'};">${calcs.extraGbPerUser.toFixed(2)} GB/seat (${formatNum(calcs.totalExtraGb)} GB total)</td>
       </tr>
     </tbody>
   </table>
 
-  <h3 style="color: #0f172a; font-size: 14px; margin: 12px 0 6px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px;">4. Mandatory Sizing Directives</h3>
-  <ul style="margin: 4px 0 0 0; padding-left: 18px; color: #334155; font-size: 12px;">
-    <li><strong>Authenticated ZCC Only:</strong> Telemetry extracted from Maestro (Account Explorer > Traffic > ZIA Auth).</li>
-    <li><strong>Unauthenticated Traffic Policy:</strong> Unauthenticated/GRE traffic currently unsupported on ZIA Cloud Backend; contact PM for directions if requested.</li>
-    <li><strong>64 MB Flow Depth:</strong> Service Edge truncates flows at 64 MB while saving 100% of threat forensics.</li>
-  </ul>
+  <h3 style="color: #0f172a; font-size: 12px; margin: 8px 0 4px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 2px; text-transform: uppercase; letter-spacing: 0.5px;">2. Official Bill of Materials (BOM)</h3>
+  <table style="width: 100%; border-collapse: collapse; font-size: 11px; margin: 4px 0 10px 0; text-align: left;">
+    <thead>
+      <tr style="background-color: #f1f5f9; border-bottom: 2px solid #cbd5e1;">
+        <th style="padding: 5px 6px; border: 1px solid #e2e8f0;">SKU Part Number</th>
+        <th style="padding: 5px 6px; border: 1px solid #e2e8f0;">Product Description</th>
+        <th style="padding: 5px 6px; border: 1px solid #e2e8f0; text-align: right;">Quantity</th>
+        <th style="padding: 5px 6px; border: 1px solid #e2e8f0;">Licensing Basis</th>
+        <th style="padding: 5px 6px; border: 1px solid #e2e8f0;">Order Justification</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="border-bottom: 1px solid #e2e8f0;">
+        <td style="padding: 5px 6px; border: 1px solid #e2e8f0; font-family: monospace; font-weight: bold; color: #005bb5;">ZIA_TRAFFIC_CAPTURE_ADVANCE</td>
+        <td style="padding: 5px 6px; border: 1px solid #e2e8f0;">ZIA Traffic Capture for NDR (PCAP 3.0)</td>
+        <td style="padding: 5px 6px; border: 1px solid #e2e8f0; text-align: right; font-weight: bold;">${formatNum(calcs.safeSeats)}</td>
+        <td style="padding: 5px 6px; border: 1px solid #e2e8f0;">Annual Per-User (1:1 ZIA Match)</td>
+        <td style="padding: 5px 6px; border: 1px solid #e2e8f0;">Includes ${formatNum(calcs.totalBasePoolGb)} GB/mo pool (${CONSTANTS.BASE_POOL_GB_PER_USER} GB/seat)</td>
+      </tr>
+      <tr style="border-bottom: 1px solid #e2e8f0; background-color: #f8fafc;">
+        <td style="padding: 5px 6px; border: 1px solid #e2e8f0; font-family: monospace; font-weight: bold; color: #005bb5;">ZIA-TRAFFIC-CAP-EXTRAGB-PRE</td>
+        <td style="padding: 5px 6px; border: 1px solid #e2e8f0;">ZIA Traffic Capture Extra Capacity Add-On</td>
+        <td style="padding: 5px 6px; border: 1px solid #e2e8f0; text-align: right; font-weight: bold; color: ${calcs.totalExtraGb > 0 ? '#b45309' : '#15803d'};">${formatNum(calcs.totalExtraGb)}</td>
+        <td style="padding: 5px 6px; border: 1px solid #e2e8f0;">Monthly Pooled GB Add-On</td>
+        <td style="padding: 5px 6px; border: 1px solid #e2e8f0;">${calcs.totalExtraGb > 0 ? `+${calcs.extraGbPerUser.toFixed(2)} GB/user/mo (+${formatNum(calcs.totalExtraGb)} GB/mo tenant pool)` : '0 GB required (Covered by Base SLA or PZEN)'}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; padding: 5px 8px; font-size: 10.5px; color: #475569;">
+    <strong>Sizing & Quoting Scope:</strong> Sized strictly for authenticated ZCC traffic. Requires mandatory 1:1 seat match with licensed ZIA user count.
+  </div>
 </div>`;
 
         if (navigator.clipboard && window.ClipboardItem) {
@@ -1264,14 +1259,14 @@ Deployment Topology:   ${calcs.selectedTopology.name}
 <html>
 <head>
   <meta charset="UTF-8">
-  <title>Zscaler PCAP 3.0 Sizing Brief - ${customerName ? customerName : 'Executive Report'}</title>
+  <title>Zscaler PCAP 3.0 Sizing Brief - ${customerName ? customerName : 'Executive Sizing'}</title>
   <style>
     @page { size: letter portrait; margin: 0.5in; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
       color: #0f172a;
-      line-height: 1.45;
-      font-size: 11pt;
+      line-height: 1.4;
+      font-size: 10pt;
       margin: 0;
       padding: 0;
       background: #ffffff;
@@ -1279,26 +1274,26 @@ Deployment Topology:   ${calcs.selectedTopology.name}
       print-color-adjust: exact;
     }
     .header {
-      border-bottom: 2.5px solid #0073e6;
-      padding-bottom: 8px;
+      border-bottom: 2px solid #0073e6;
+      padding-bottom: 6px;
       margin-bottom: 12px;
       display: flex;
       justify-content: space-between;
       align-items: flex-end;
     }
     .title {
-      font-size: 15pt;
+      font-size: 14pt;
       font-weight: 700;
       color: #0073e6;
       margin: 0;
     }
     .subtitle {
-      font-size: 9.5pt;
+      font-size: 9pt;
       color: #64748b;
       margin-top: 2px;
     }
     .badge {
-      font-size: 8.5pt;
+      font-size: 8pt;
       font-weight: 700;
       color: #004891;
       background: #e0effe;
@@ -1311,36 +1306,55 @@ Deployment Topology:   ${calcs.selectedTopology.name}
       background: #f8fafc;
       border: 1px solid #cbd5e1;
       border-radius: 6px;
-      padding: 10px 12px;
+      padding: 8px 12px;
       margin-bottom: 12px;
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 6px 16px;
-      font-size: 9.5pt;
+      gap: 4px 16px;
+      font-size: 9pt;
     }
     .meta-row { display: flex; justify-content: space-between; }
     .meta-label { color: #64748b; font-weight: 500; }
     .meta-val { color: #0f172a; font-weight: 700; }
-    h3 {
-      font-size: 10.5pt;
+    
+    .section-title {
+      font-size: 9.5pt;
       font-weight: 700;
       color: #0f172a;
       border-bottom: 1px solid #e2e8f0;
-      padding-bottom: 3px;
+      padding-bottom: 2px;
       margin: 10px 0 6px 0;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
     }
-    ul {
-      margin: 3px 0 8px 0;
-      padding-left: 18px;
-      color: #334155;
-      font-size: 9.5pt;
+    .data-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px 12px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 8px 12px;
+      margin-bottom: 12px;
+      font-size: 9pt;
     }
-    li { margin-bottom: 3px; }
+    .data-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 2px 0;
+      border-bottom: 1px dotted #f1f5f9;
+    }
+    .data-item:last-child, .data-item:nth-last-child(2) {
+      border-bottom: none;
+    }
+    .data-label { color: #475569; }
+    .data-val { font-weight: 700; color: #0f172a; }
+    
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 9pt;
-      margin: 6px 0 10px 0;
+      font-size: 8.5pt;
+      margin: 6px 0 12px 0;
       text-align: left;
     }
     th {
@@ -1359,28 +1373,28 @@ Deployment Topology:   ${calcs.selectedTopology.name}
       font-weight: 700;
       color: #005bb5;
     }
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-      margin: 8px 0 12px 0;
-    }
-    .kpi-card {
-      border: 1px solid #cbd5e1;
+    .notes-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
       border-radius: 6px;
-      padding: 8px;
-      background: #ffffff;
-      text-align: center;
+      padding: 6px 10px;
+      font-size: 8pt;
+      color: #475569;
+      margin-top: 8px;
     }
-    .kpi-label { font-size: 7.5pt; color: #64748b; font-weight: 600; text-transform: uppercase; }
-    .kpi-val { font-size: 12pt; font-weight: 700; color: #0073e6; margin-top: 2px; }
-    .kpi-sub { font-size: 7.5pt; color: #475569; }
+    .notes-box ul {
+      margin: 2px 0;
+      padding-left: 14px;
+    }
+    .notes-box li {
+      margin-bottom: 2px;
+    }
     .footer {
       border-top: 1px solid #cbd5e1;
-      margin-top: 14px;
-      padding-top: 6px;
-      font-size: 8pt;
-      color: #64748b;
+      margin-top: 12px;
+      padding-top: 4px;
+      font-size: 7.5pt;
+      color: #94a3b8;
       display: flex;
       justify-content: space-between;
     }
@@ -1390,73 +1404,40 @@ Deployment Topology:   ${calcs.selectedTopology.name}
   <div class="header">
     <div>
       <div class="title">Zscaler PCAP 3.0 (Traffic Capture for NDR)</div>
-      <div class="subtitle">Official Sizing & CPQ Bill of Materials (BOM) Specification</div>
+      <div class="subtitle">SFDC Opportunity & CPQ Sizing Brief</div>
     </div>
     <div style="text-align: right;">
-      <span class="badge">Enterprise SE Sizing Brief</span>
-      <div style="font-size: 8pt; color: #64748b; margin-top: 2px;">Generated: ${reportDate}</div>
+      <span class="badge">Sales Engineering Sizing</span>
+      <div style="font-size: 8pt; color: #64748b; margin-top: 2px;">Date: ${reportDate}</div>
     </div>
   </div>
 
   <div class="meta-box">
     <div class="meta-row"><span class="meta-label">Customer / Account:</span><span class="meta-val">${customerName || 'Enterprise / Federal Account'}</span></div>
-    <div class="meta-row"><span class="meta-label">Deployment Topology:</span><span class="meta-val">${calcs.selectedTopology.name}</span></div>
+    <div class="meta-row"><span class="meta-label">Deployment Topology:</span><span class="meta-val">${calcs.selectedTopology.shortName} (${(calcs.selectedTopology.multiplier * 100).toFixed(0)}% Multiplier)</span></div>
     <div class="meta-row"><span class="meta-label">Prepared By (AE/SE):</span><span class="meta-val">${aeSeName || 'Zscaler Solutions Architecture'}</span></div>
     <div class="meta-row"><span class="meta-label">Target NDR Engine:</span><span class="meta-val">${ndrPlatform}</span></div>
-    <div class="meta-row"><span class="meta-label">Report Date:</span><span class="meta-val">${reportDate}</span></div>
-    <div class="meta-row"><span class="meta-label">Cloud Storage Target:</span><span class="meta-val">${cloudStorageDest} (${calcs.safeRetention === 0 ? '0 Days - Ephemeral NDR' : `${calcs.safeRetention} Days Retention`})</span></div>
   </div>
 
-  <div class="kpi-grid">
-    <div class="kpi-card">
-      <div class="kpi-label">Included Base Pool</div>
-      <div class="kpi-val">${formatNum(calcs.totalBasePoolGb)} GB</div>
-      <div class="kpi-sub">8 GB/User Base SLA</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-label">Add-On Per User</div>
-      <div class="kpi-val">${calcs.extraGbPerUser.toFixed(2)} GB</div>
-      <div class="kpi-sub">Monthly extra per seat</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-label">CPQ Extra SKU Qty</div>
-      <div class="kpi-val" style="color: ${calcs.totalExtraGb > 0 ? '#b45309' : '#15803d'};">${formatNum(calcs.totalExtraGb)}</div>
-      <div class="kpi-sub">${calcs.totalExtraGb > 0 ? 'Units required' : '$0 Overage (Included)'}</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-label">Cloud Bucket Size</div>
-      <div class="kpi-val" style="color: #475569;">${calcs.hotStorageTb.toFixed(2)} TB</div>
-      <div class="kpi-sub">${calcs.safeRetention === 0 ? '$0/mo Ephemeral' : `~$${calcs.monthlyStorageCost.toFixed(2)}/mo`}</div>
-    </div>
+  <div class="section-title">1. Sizing Inputs & Baseline Data</div>
+  <div class="data-grid">
+    <div class="data-item"><span class="data-label">Licensed ZIA User Seats:</span><span class="data-val">${formatNum(calcs.safeSeats)} seats</span></div>
+    <div class="data-item"><span class="data-label">Gross Auth Usage:</span><span class="data-val">${formatNum(calcs.safeGrossAuth, 1)} GB / user / mo</span></div>
+    <div class="data-item"><span class="data-label">Included Base Quota:</span><span class="data-val">8.0 GB / user / mo (${formatNum(calcs.totalBasePoolGb)} GB/mo pool)</span></div>
+    <div class="data-item"><span class="data-label">Streaming Media Bypass:</span><span class="data-val">-${formatNum(calcs.safeStreaming, 1)} GB / user / mo</span></div>
+    <div class="data-item"><span class="data-label">Topology Factor Applied:</span><span class="data-val">${(calcs.selectedTopology.multiplier * 100).toFixed(0)}% (${calcs.selectedTopology.shortName})</span></div>
+    <div class="data-item"><span class="data-label">Calculated Billable Extra:</span><span class="data-val" style="color: ${calcs.totalExtraGb > 0 ? '#b45309' : '#15803d'};">${calcs.extraGbPerUser.toFixed(2)} GB / user / mo (${formatNum(calcs.totalExtraGb)} Total GB/mo)</span></div>
   </div>
 
-  <h3>1. Authenticated Telemetry & Discovery Baseline</h3>
-  <ul>
-    <li><strong>Licensed ZIA User Seats:</strong> ${formatNum(calcs.safeSeats)} seats (1:1 Tenant Match)</li>
-    <li><strong>Gross ZIA Authenticated Usage:</strong> ${formatNum(calcs.safeGrossAuth, 1)} GB/user/month (${formatNum(calcs.totalGrossAuthGb, 0)} GB/month total authenticated wire)</li>
-    <li><strong>Streaming Protocol Deduction:</strong> -${formatNum(calcs.safeStreaming, 1)} GB/user/month (Network App Category = Streaming Media bypass)</li>
-    <li><strong>Deployment Architecture:</strong> ${calcs.selectedTopology.shortName} (${(calcs.selectedTopology.multiplier * 100).toFixed(0)}% Multiplier applied)</li>
-    <li><strong>Storage Retention Window:</strong> ${calcs.safeRetention === 0 ? '0 Days (Ephemeral NDR Passthrough - S3 purges within 24-72 hrs)' : `${calcs.safeRetention} Days (${calcs.hotStorageTb.toFixed(2)} TB Rolling Hot Storage)`}</li>
-  </ul>
-
-  <h3>2. Sizing Derivation Funnel (Step-by-Step)</h3>
-  <ul>
-    <li><strong>Included Base SLA Quota:</strong> 8.0 GB / user / month (${formatNum(calcs.totalBasePoolGb)} GB/month shared enterprise tenant pool)</li>
-    <li><strong>Step 1 (Net Baseline):</strong> ${formatNum(calcs.netBaselinePerUser, 1)} GB/user/month (Gross ${calcs.safeGrossAuth} GB - 8 GB Base SLA)</li>
-    <li><strong>Step 2 (Streaming Deduction):</strong> ${formatNum(calcs.eligibleExtraPerUser, 1)} GB/user/month eligible extra volume</li>
-    <li><strong>Step 3 (Topology Multiplier):</strong> ${(calcs.selectedTopology.multiplier * 100).toFixed(0)}% applied (${calcs.selectedTopology.desc})</li>
-    <li><strong>Step 4 (Final Extra Add-On):</strong> <strong>${calcs.extraGbPerUser.toFixed(2)} Extra GB / user / month</strong> (${formatNum(calcs.totalExtraGb)} Total Add-On Units)</li>
-  </ul>
-
-  <h3>3. Official CPQ Bill of Materials (BOM)</h3>
+  <div class="section-title">2. CPQ Bill of Materials (BOM)</div>
   <table>
     <thead>
       <tr>
-        <th>SKU Part Number</th>
-        <th>Product Description</th>
-        <th style="text-align: right;">Quantity</th>
-        <th>Licensing Basis</th>
-        <th>Order Justification</th>
+        <th style="width: 25%;">SKU Part Number</th>
+        <th style="width: 25%;">Product Description</th>
+        <th style="width: 12%; text-align: right;">Quantity</th>
+        <th style="width: 18%;">Licensing Basis</th>
+        <th style="width: 20%;">Order Justification</th>
       </tr>
     </thead>
     <tbody>
@@ -1464,33 +1445,42 @@ Deployment Topology:   ${calcs.selectedTopology.name}
         <td class="sku-code">ZIA_TRAFFIC_CAPTURE_ADVANCE</td>
         <td>ZIA Traffic Capture for NDR (PCAP 3.0)</td>
         <td style="text-align: right; font-weight: bold;">${formatNum(calcs.safeSeats)}</td>
-        <td>Annual Per-User (1:1 ZIA Seat Match)</td>
-        <td>Includes ${formatNum(calcs.totalBasePoolGb)} GB/mo base tenant pool (${CONSTANTS.BASE_POOL_GB_PER_USER} GB/seat)</td>
+        <td>Annual Per-User (1:1 ZIA Match)</td>
+        <td>Includes ${formatNum(calcs.totalBasePoolGb)} GB/mo base pool (8 GB/seat)</td>
       </tr>
       <tr style="background-color: #f8fafc;">
         <td class="sku-code">ZIA-TRAFFIC-CAP-EXTRAGB-PRE</td>
         <td>ZIA Traffic Capture Extra Capacity Add-On</td>
         <td style="text-align: right; font-weight: bold; color: ${calcs.totalExtraGb > 0 ? '#b45309' : '#15803d'};">${formatNum(calcs.totalExtraGb)}</td>
         <td>Monthly Pooled GB Add-On</td>
-        <td>${calcs.totalExtraGb > 0 ? `+${calcs.extraGbPerUser.toFixed(2)} GB/user/mo (+${formatNum(calcs.totalExtraGb)} GB/mo tenant pool) for ${calcs.selectedTopology.shortName}` : '0 GB required - 100% covered by 8 GB Base SLA or On-Prem PZEN'}</td>
+        <td>${calcs.totalExtraGb > 0 ? `+${calcs.extraGbPerUser.toFixed(2)} GB/user/mo (+${formatNum(calcs.totalExtraGb)} GB/mo tenant pool)` : '0 GB required (Covered by Base SLA or PZEN)'}</td>
       </tr>
     </tbody>
   </table>
 
-  <h3>4. Mandatory Sizing Directives & Architectural Constraints</h3>
-  <ul>
-    <li><strong>Authenticated ZCC Only:</strong> Sized strictly for authenticated user traffic forwarded via Zscaler Client Connector (source: Maestro Account Explorer > Traffic > ZIA Auth).</li>
-    <li><strong>Unauthenticated Traffic Policy:</strong> Unauthenticated/GRE traffic currently unsupported on ZIA Cloud Backend; contact PM for directions if requested.</li>
-    <li><strong>64 MB Flow Depth:</strong> Service Edge truncates flows at 64 MB while saving 100% of threat forensics (TCP/TLS/HTTP/L7 metadata).</li>
-    <li><strong>Storage Economics:</strong> In standard NDR architectures, cloud storage functions as an ephemeral 24-72 hr queue (near-$0 S3 overhead). S3 storage is only material for long-term SOC compliance retention.</li>
-  </ul>
+  <div class="notes-box">
+    <strong>Sizing & Quoting Scope:</strong>
+    <ul>
+      <li>Sized strictly for authenticated user traffic forwarded via Zscaler Client Connector (ZCC).</li>
+      <li>Requires mandatory 1:1 seat match with the active ZIA tenant license count.</li>
+    </ul>
+  </div>
 
   <div class="footer">
-    <span>Zscaler PCAP 3.0 Sizing Calculator • Confidential Sales Engineering Brief</span>
-    <span>https://github.com/Jmcassociates/pcap30ndrsizing</span>
+    <span>Zscaler PCAP 3.0 Sizing Brief • Internal Sales & Engineering Documentation</span>
+    <span>Generated via PCAP 3.0 Sizing Calculator</span>
   </div>
 </body>
 </html>`;
+
+        printWindow.document.open();
+        printWindow.document.write(reportHtml);
+        printWindow.document.close();
+        printWindow.focus();
+        setTimeout(() => {
+          printWindow.print();
+        }, 250);
+      };
 
         printWindow.document.open();
         printWindow.document.write(reportHtml);
