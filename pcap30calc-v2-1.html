@@ -2,7 +2,7 @@
 <html lang="en">
 <!--
   Zscaler PCAP 3.0 (Traffic Capture for NDR) Sizing & BOM Calculator v2.1
-  Official PM Sizing Specification Edition (Auth Traffic, 8GB Base SLA, Streaming Bypass & 3-Topology Reductions).
+  SE Field Guide & Sizing Edition (Auth Traffic, 8GB Base SLA, Streaming Bypass & 3-Topology Reductions).
   Author: James McCabe, Federal Solutions Architect, Zscaler Government Solutions (jmccabe@zscaler.com)
   
   JMc - 2026-12-17 - Updated sizing engine to enforce Product Management (Abhishek Gupta) 3-topology formula:
@@ -13,7 +13,7 @@
      - Cloud DC Only: 50% multiplier applied to eligible extra GB.
      - Cloud DC + PZEN (Hybrid): 30% multiplier applied to eligible extra GB.
      - Only PZEN (100% On-Prem): 0% Extra GB SKU needed (fits 100% in Base SKU).
-  5. Mandatory Policy: Unauthenticated and All ZIA bulk traffic strictly excluded and routed to PM review.
+  5. Policy Scope: Unauthenticated and bulk GRE/IPsec traffic excluded.
 -->
 <head>
   <meta charset="UTF-8">
@@ -306,7 +306,7 @@
       }
     }
 
-    // Defined official 3 PM Deployment Topologies with associated reduction multipliers
+    // Defined official 3 Deployment Topologies with associated reduction multipliers
     const TOPOLOGY_OPTIONS = [
       {
         id: "cloud_dc",
@@ -450,10 +450,10 @@
       );
     }
 
-    // Comprehensive User Guide & PM Architecture Manual Modal
+    // Comprehensive User Guide & SE Architecture Manual Modal
     function HelpModal({ isOpen, onClose }) {
       if (!isOpen) return null;
-      const [activeTab, setActiveTab] = React.useState('pm_formula');
+      const [activeTab, setActiveTab] = React.useState('sizing_formula');
 
       return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fade-in no-print">
@@ -462,7 +462,7 @@
             <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
               <div className="flex items-center space-x-2.5 text-slate-900">
                 <Icon name="book-open" className="w-4 h-4 text-blue-600" />
-                <h3 className="text-base font-bold tracking-tight">PCAP 3.0 Calculator - PM Sizing Specification & Architecture Manual</h3>
+                <h3 className="text-base font-bold tracking-tight">PCAP 3.0 Calculator - SE Field Guide & Architecture Manual</h3>
               </div>
               <button
                 onClick={onClose}
@@ -476,15 +476,15 @@
             {/* Navigation Tabs */}
             <div className="flex border-b border-slate-200 bg-slate-100/70 px-5 pt-2 space-x-2 text-sm font-medium overflow-x-auto custom-scroll">
               <button
-                onClick={() => setActiveTab('pm_formula')}
+                onClick={() => setActiveTab('sizing_formula')}
                 className={`pb-2.5 px-3 border-b-2 transition whitespace-nowrap flex items-center space-x-1.5 ${
-                  activeTab === 'pm_formula'
+                  activeTab === 'sizing_formula'
                     ? 'border-blue-600 text-blue-700 font-bold bg-white rounded-t-md border-t border-x border-b-transparent shadow-2xs'
                     : 'border-transparent text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <Icon name="sliders" className="w-3.5 h-3.5" />
-                <span>The PM Sizing Formula</span>
+                <span>Sizing Formula</span>
               </button>
               <button
                 onClick={() => setActiveTab('topologies')}
@@ -524,11 +524,11 @@
             {/* Modal Body */}
             <div className="p-6 overflow-y-auto space-y-5 custom-scroll text-sm text-slate-700 leading-relaxed">
               
-              {/* TAB 1: THE PM SIZING FORMULA */}
-              {activeTab === 'pm_formula' && (
+              {/* TAB 1: SIZING FORMULA */}
+              {activeTab === 'sizing_formula' && (
                 <div className="space-y-4">
                   <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 space-y-2">
-                    <h4 className="font-bold text-blue-900 text-base">Official Product Management Sizing Logic</h4>
+                    <h4 className="font-bold text-blue-900 text-base">Official Sizing Logic & Derivation</h4>
                     <p className="text-slate-700 leading-relaxed">
                       Zscaler PCAP 3.0 (Traffic Capture for NDR) sizing is governed strictly by authenticated ZCC user traffic from managed devices. The core SKU (<code className="font-mono text-blue-700 bg-blue-100 px-1 py-0.5 rounded border border-blue-200 font-bold">ZIA_TRAFFIC_CAPTURE_ADVANCE</code>) includes an <strong>8 GB/user/month</strong> SLA baseline.
                     </p>
@@ -659,19 +659,19 @@
                   <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 space-y-2 text-xs">
                     <h4 className="font-bold text-amber-900 text-sm flex items-center space-x-1.5">
                       <Icon name="alert-circle" className="w-4 h-4 text-amber-600" />
-                      <span>Mandatory PM Policy on Unauthenticated & All ZIA Traffic</span>
+                      <span>Unauthenticated & Tunnel Traffic Policy</span>
                     </h4>
                     <p className="text-slate-800 leading-relaxed font-medium">
-                      <strong>Do NOT advise or quote for All ZIA traffic and Unauthenticated traffic without prior Product Management approval.</strong>
+                      <strong>Do not advise or quote for All ZIA traffic or Unauthenticated traffic.</strong>
                     </p>
                   </div>
 
                   <div className="space-y-2 text-xs text-slate-700 leading-relaxed">
                     <p>
-                      <strong>Why Unauthenticated Traffic is Excluded:</strong> Unauthenticated traffic encompasses raw GRE tunnels, IPsec site-to-site pipes, guest Wi-Fi, IoT networks, and server-to-server bulk transfers. These data streams lack user identity context and often contain massive sustained elephant flows that would distort user-pooled licensing.
+                      <strong>Why Unauthenticated Traffic is Excluded:</strong> For the moment, the ZIA Cloud Backend currently does not support this.
                     </p>
                     <p>
-                      <strong>Escalation Path:</strong> If a customer explicitly demands packet capture across unauthenticated tunnels, guest networks, or site-level GRE egress, do not use the standard calculator. Submit the architectural topology and bandwidth telemetry directly to <strong>Abhishek Gupta (Product Management)</strong> for custom quoting review.
+                      <strong>Customer Requests:</strong> If a customer is requesting to include this capture, contact PM for directions.
                     </p>
                   </div>
                 </div>
@@ -835,12 +835,12 @@
       );
     }
 
-    // Main Application Root Component orchestrating PM 3-Topology Logic and CPQ BOM Output
+    // Main Application Root Component orchestrating 3-Topology Logic and CPQ BOM Output
     function App() {
       // Contextual In-Line Help State
       const [activeHelp, setActiveHelp] = useState(null);
 
-      // Core PM Inputs
+      // Core Inputs
       const [userSeats, setUserSeats] = useState(5000);
       const [grossAuthGbPerUser, setGrossAuthGbPerUser] = useState(20);
       const [streamingBypassGbPerUser, setStreamingBypassGbPerUser] = useState(2);
@@ -865,7 +865,7 @@
         setTimeout(() => setToastMsg(null), 3000);
       };
 
-      // Deterministic mathematical calculation engine implementing Abhishek's exact PM formula
+      // Deterministic mathematical calculation engine implementing 3-topology formula
       const calcs = useMemo(() => {
         const safeSeats = Math.max(1, Number(userSeats) || 1);
         const safeGrossAuth = Math.max(0, Number(grossAuthGbPerUser) || 0);
@@ -966,7 +966,7 @@ Deployment Topology:   ${calcs.selectedTopology.name}
 • Deployment Architecture:       ${calcs.selectedTopology.shortName} (${(calcs.selectedTopology.multiplier * 100).toFixed(0)}% Multiplier)
 • Cloud Storage Retention:       ${calcs.safeRetention === 0 ? '0 Days (Ephemeral NDR Passthrough)' : `${calcs.safeRetention} Days`}
 
-2. OFFICIAL PM SIZING FUNNEL (STEP-BY-STEP)
+2. OFFICIAL SIZING FUNNEL (STEP-BY-STEP)
 • Included Base SLA Quota:       8.0 GB/user/month (${formatNum(calcs.totalBasePoolGb)} GB/month tenant pool)
 • Step 1 (Net Baseline):         ${formatNum(calcs.netBaselinePerUser, 1)} GB/user/month (Gross ${calcs.safeGrossAuth} GB - 8 GB Base)
 • Step 2 (After Streaming Cut):  ${formatNum(calcs.eligibleExtraPerUser, 1)} GB/user/month eligible extra usage
@@ -1051,7 +1051,7 @@ Deployment Topology:   ${calcs.selectedTopology.name}
   <h3 style="color: #0f172a; font-size: 14px; margin: 12px 0 6px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px;">4. Mandatory Sizing Directives</h3>
   <ul style="margin: 4px 0 0 0; padding-left: 18px; color: #334155; font-size: 12px;">
     <li><strong>Authenticated ZCC Only:</strong> Telemetry extracted from Maestro (Account Explorer > Traffic > ZIA Auth).</li>
-    <li><strong>Unauthenticated Traffic Policy:</strong> GRE/IPsec tunnels and unauth traffic excluded; route to PM for review.</li>
+    <li><strong>Unauthenticated Traffic Policy:</strong> Unauthenticated/GRE traffic currently unsupported on ZIA Cloud Backend; contact PM for directions if requested.</li>
     <li><strong>64 MB Flow Depth:</strong> Service Edge truncates flows at 64 MB while saving 100% of threat forensics.</li>
   </ul>
 </div>`;
@@ -1187,7 +1187,7 @@ Deployment Topology:   ${calcs.selectedTopology.name}
                       <div className="flex items-center space-x-2">
                         <span className="text-base font-bold text-slate-900 tracking-tight">PCAP 3.0 Sizing Calculator</span>
                         <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
-                          v2.1 PM Sizing Spec
+                          v2.1 Field Edition
                         </span>
                       </div>
                     </div>
@@ -1238,7 +1238,7 @@ Deployment Topology:   ${calcs.selectedTopology.name}
             {/* Main Application Container */}
             <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
               
-              {/* Telemetry Scope & PM Mandate Banner */}
+              {/* Telemetry Scope & Sizing Mandate Banner */}
               <div className="bg-gradient-to-r from-blue-50 via-slate-50 to-blue-50 border border-blue-200 rounded-xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 shadow-xs no-print">
                 <div className="flex items-center space-x-3">
                   <div className="w-9 h-9 rounded-lg bg-[#0073e6] text-white flex items-center justify-center font-bold text-base shrink-0 shadow-xs">
@@ -1266,7 +1266,7 @@ Deployment Topology:   ${calcs.selectedTopology.name}
                     title="Open Step-by-Step AE/SE Sizing Guide"
                   >
                     <Icon name="book-open" className="w-3.5 h-3.5 text-blue-600" />
-                    <span>PM Logic Guide</span>
+                    <span>SE Field Guide</span>
                   </button>
                 </div>
               </div>
@@ -1286,7 +1286,7 @@ Deployment Topology:   ${calcs.selectedTopology.name}
                       setTopologyId("cloud_dc");
                       setRetentionDays(14);
                       setCustomPolicyScopePct(100);
-                      showToast("PM standard defaults restored (20 GB gross, 2 GB streaming, Cloud DC).");
+                      showToast("Standard baseline defaults restored (20 GB gross, 2 GB streaming, Cloud DC).");
                     }}
                     className="text-xs text-slate-500 hover:text-blue-600 font-medium transition no-print"
                   >
@@ -1485,7 +1485,7 @@ Deployment Topology:   ${calcs.selectedTopology.name}
                 </div>
               </div>
 
-              {/* PM MATHEMATICAL SIZING FUNNEL BREAKDOWN (VISUAL WORKFLOW) */}
+              {/* MATHEMATICAL SIZING FUNNEL BREAKDOWN (VISUAL WORKFLOW) */}
               <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
                   <div>
