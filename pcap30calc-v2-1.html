@@ -1482,15 +1482,6 @@ Deployment Topology:   ${calcs.selectedTopology.shortName} (${(calcs.selectedTop
         }, 250);
       };
 
-        printWindow.document.open();
-        printWindow.document.write(reportHtml);
-        printWindow.document.close();
-        printWindow.focus();
-        setTimeout(() => {
-          printWindow.print();
-        }, 250);
-      };
-
       return (
         <div className="min-h-screen bg-[#f8fafc] text-slate-800 flex flex-col justify-between">
           <div>
