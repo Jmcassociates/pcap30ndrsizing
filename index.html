@@ -988,7 +988,7 @@ Deployment Topology:   ${calcs.selectedTopology.name}
     <li><strong>Cloud Storage Retention:</strong> ${calcs.safeRetention === 0 ? '0 Days (Ephemeral NDR Passthrough)' : `${calcs.safeRetention} Days`}</li>
   </ul>
 
-  <h3 style="color: #0f172a; font-size: 14px; margin: 12px 0 6px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px;">2. Official PM Sizing Derivation</h3>
+  <h3 style="color: #0f172a; font-size: 14px; margin: 12px 0 6px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px;">2. Official Sizing Derivation</h3>
   <ul style="margin: 4px 0 12px 0; padding-left: 18px; color: #334155;">
     <li><strong>Included Base SLA Quota:</strong> 8.0 GB/user/month (${formatNum(calcs.totalBasePoolGb)} GB/month tenant pool)</li>
     <li><strong>Net Baseline Overage (Step 1):</strong> ${formatNum(calcs.netBaselinePerUser, 1)} GB/user/month</li>
@@ -1468,7 +1468,7 @@ Deployment Topology:   ${calcs.selectedTopology.name}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900 tracking-tight flex items-center space-x-2">
-                      <span>Official PM Sizing Derivation Funnel</span>
+                      <span>Official Sizing Derivation Funnel</span>
                       <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
                         {calcs.selectedTopology.shortName}
                       </span>
