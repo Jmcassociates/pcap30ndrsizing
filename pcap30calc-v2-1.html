@@ -1581,9 +1581,9 @@ Target NDR Platform:           ${ndrPlatform}
                   </div>
 
                   <button
-                    onClick={handleCopyClipboard}
+                    onClick={() => setShowPrintModal(true)}
                     className="flex items-center space-x-1.5 px-3 py-1.5 text-sm font-semibold rounded-md bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 transition shadow-2xs"
-                    title="Copy formatted scoping report to clipboard (Dual-format rich HTML & text)"
+                    title="Copy formatted scoping report with customer and AE/SE details"
                   >
                     <Icon name={copyStatus ? "check" : "copy"} className="w-3.5 h-3.5 text-slate-500" />
                     <span>{copyStatus ? "Copied" : "Copy Brief"}</span>
@@ -2182,8 +2182,9 @@ Target NDR Platform:           ${ndrPlatform}
                   </div>
                   <div className="flex items-center space-x-2">
                     <button
-                      onClick={handleCopyClipboard}
+                      onClick={() => setShowPrintModal(true)}
                       className="px-3 py-1.5 rounded-md bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-semibold transition flex items-center gap-1"
+                      title="Copy or print scoping brief with customer and AE/SE details"
                     >
                       <Icon name="copy" className="w-3.5 h-3.5" />
                       <span>Copy Brief</span>
