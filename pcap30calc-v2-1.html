@@ -852,13 +852,8 @@
     }
 
     // Print / PDF & Scoping Export Modal
-    function PrintModal({ isOpen, onClose, onPrint, onCopy, onExportCsv, customerName, setCustomerName, aeSeName, setAeSeName, reportDate, setReportDate }) {
+    function PrintModal({ isOpen, onClose, onPrint, onCopy, onExportCsv, customerName, setCustomerName, aeSeName, setAeSeName, reportDate, setReportDate, mode = 'print', setMode, copyStatus }) {
       if (!isOpen) return null;
-
-      const handleSubmit = (e) => {
-        e.preventDefault();
-        onPrint();
-      };
 
       const handleCopyAndClose = () => {
         if (onCopy) onCopy();
@@ -870,14 +865,45 @@
         onClose();
       };
 
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        if (mode === 'copy') {
+          handleCopyAndClose();
+        } else if (mode === 'csv') {
+          handleExportCsvAndClose();
+        } else {
+          onPrint();
+        }
+      };
+
+      const modalConfig = {
+        copy: {
+          title: "Executive Sizing Brief • Copy to Clipboard",
+          icon: "copy",
+          desc: "Add optional customer name, Federal A-Record (e.g. A0085 for AO Courts), and AE / SE attribution. Clicking Copy Brief places formatted text on your clipboard."
+        },
+        csv: {
+          title: "Executive Sizing Brief • Export CSV Specification",
+          icon: "download",
+          desc: "Add optional customer name, Federal A-Record (e.g. A0085 for AO Courts), and AE / SE attribution. Clicking Export CSV downloads the BOM and sizing telemetry."
+        },
+        print: {
+          title: "Executive Sizing Brief • Print / PDF Report",
+          icon: "printer",
+          desc: "Add optional customer name, Federal A-Record (e.g. A0085 for AO Courts), and AE / SE attribution. Clicking Print PDF opens the printable report preview."
+        }
+      };
+
+      const currentConfig = modalConfig[mode] || modalConfig.print;
+
       return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fade-in no-print">
           <div className="bg-white rounded-xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden">
             {/* Modal Header */}
             <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
               <div className="flex items-center space-x-2 text-slate-900">
-                <Icon name="share" className="w-4 h-4 text-blue-600" />
-                <h3 className="text-base font-bold tracking-tight">Executive Sizing Brief & Export</h3>
+                <Icon name={currentConfig.icon} className="w-4 h-4 text-blue-600" />
+                <h3 className="text-base font-bold tracking-tight">{currentConfig.title}</h3>
               </div>
               <button
                 onClick={onClose}
@@ -890,8 +916,48 @@
 
             {/* Modal Body / Form */}
             <form onSubmit={handleSubmit} className="p-5 space-y-4 text-sm text-slate-700">
+              {/* Mode Selector Tabs */}
+              <div className="flex rounded-lg bg-slate-100 p-1 text-xs font-semibold border border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setMode && setMode('copy')}
+                  className={`flex-1 py-1.5 px-2 rounded-md flex items-center justify-center space-x-1.5 transition ${
+                    mode === 'copy'
+                      ? 'bg-white text-blue-700 shadow-xs border border-slate-200/80 font-bold'
+                      : 'text-slate-600 hover:text-slate-900 border border-transparent'
+                  }`}
+                >
+                  <Icon name="copy" className="w-3.5 h-3.5" />
+                  <span>Copy Brief</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode && setMode('csv')}
+                  className={`flex-1 py-1.5 px-2 rounded-md flex items-center justify-center space-x-1.5 transition ${
+                    mode === 'csv'
+                      ? 'bg-white text-blue-700 shadow-xs border border-slate-200/80 font-bold'
+                      : 'text-slate-600 hover:text-slate-900 border border-transparent'
+                  }`}
+                >
+                  <Icon name="download" className="w-3.5 h-3.5" />
+                  <span>Export CSV</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode && setMode('print')}
+                  className={`flex-1 py-1.5 px-2 rounded-md flex items-center justify-center space-x-1.5 transition ${
+                    mode === 'print'
+                      ? 'bg-white text-blue-700 shadow-xs border border-slate-200/80 font-bold'
+                      : 'text-slate-600 hover:text-slate-900 border border-transparent'
+                  }`}
+                >
+                  <Icon name="printer" className="w-3.5 h-3.5" />
+                  <span>Print / PDF</span>
+                </button>
+              </div>
+
               <p className="text-xs text-slate-600">
-                Add optional customer name, Federal A-Record (e.g. A0085 for AO Courts), and AE / SE attribution. Zero data is stored.
+                {currentConfig.desc}
               </p>
 
               <div className="space-y-3">
@@ -947,29 +1013,42 @@
                 </button>
                 <div className="flex items-center space-x-1.5">
                   <button
-                    type="button"
-                    onClick={handleExportCsvAndClose}
-                    className="px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg border border-slate-300 transition shadow-2xs flex items-center space-x-1"
+                    type={mode === 'csv' ? 'submit' : 'button'}
+                    onClick={mode === 'csv' ? undefined : handleExportCsvAndClose}
+                    className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg transition flex items-center space-x-1 ${
+                      mode === 'csv'
+                        ? 'bg-[#0073e6] hover:bg-[#005bb5] text-white shadow-xs ring-2 ring-blue-600 ring-offset-1'
+                        : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 shadow-2xs'
+                    }`}
                     title="Export BOM and scoping metadata to CSV"
                   >
-                    <Icon name="download" className="w-3.5 h-3.5 text-slate-500" />
+                    <Icon name="download" className={`w-3.5 h-3.5 ${mode === 'csv' ? 'text-white' : 'text-slate-500'}`} />
                     <span>Export CSV</span>
                   </button>
                   <button
-                    type="button"
-                    onClick={handleCopyAndClose}
-                    className="px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg border border-slate-300 transition shadow-2xs flex items-center space-x-1"
+                    type={mode === 'copy' ? 'submit' : 'button'}
+                    onClick={mode === 'copy' ? undefined : handleCopyAndClose}
+                    className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg transition flex items-center space-x-1 ${
+                      mode === 'copy'
+                        ? 'bg-[#0073e6] hover:bg-[#005bb5] text-white shadow-xs ring-2 ring-blue-600 ring-offset-1'
+                        : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 shadow-2xs'
+                    }`}
                     title="Copy formatted brief to clipboard"
                   >
-                    <Icon name="copy" className="w-3.5 h-3.5 text-slate-500" />
-                    <span>Copy Brief</span>
+                    <Icon name={copyStatus ? 'check' : 'copy'} className={`w-3.5 h-3.5 ${mode === 'copy' ? 'text-white' : 'text-slate-500'}`} />
+                    <span>{copyStatus ? 'Copied' : 'Copy Brief'}</span>
                   </button>
                   <button
-                    type="submit"
-                    className="px-3 py-1.5 bg-[#0073e6] hover:bg-[#005bb5] text-white text-xs font-semibold rounded-lg transition shadow-xs flex items-center space-x-1"
+                    type={mode === 'print' ? 'submit' : 'button'}
+                    onClick={mode === 'print' ? undefined : onPrint}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition flex items-center space-x-1 ${
+                      mode === 'print'
+                        ? 'bg-[#0073e6] hover:bg-[#005bb5] text-white shadow-xs ring-2 ring-blue-600 ring-offset-1'
+                        : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 shadow-2xs'
+                    }`}
                     title="Open print preview / PDF generation"
                   >
-                    <Icon name="printer" className="w-3.5 h-3.5" />
+                    <Icon name="printer" className={`w-3.5 h-3.5 ${mode === 'print' ? 'text-white' : 'text-slate-500'}`} />
                     <span>Print PDF</span>
                   </button>
                 </div>
@@ -1003,11 +1082,17 @@
       const [showHelpModal, setShowHelpModal] = useState(false);
       const [showAboutModal, setShowAboutModal] = useState(false);
       const [showPrintModal, setShowPrintModal] = useState(false);
+      const [exportMode, setExportMode] = useState('print'); // 'copy' | 'csv' | 'print'
       const [customerName, setCustomerName] = useState("");
       const [aeSeName, setAeSeName] = useState("");
       const [reportDate, setReportDate] = useState(() => new Date().toISOString().slice(0, 10));
       const [copyStatus, setCopyStatus] = useState(false);
       const [toastMsg, setToastMsg] = useState(null);
+
+      const openExportModal = (mode = 'print') => {
+        setExportMode(mode);
+        setShowPrintModal(true);
+      };
 
       const showToast = (msg) => {
         setToastMsg(msg);
@@ -1560,6 +1645,9 @@ Target NDR Platform:           ${ndrPlatform}
               setAeSeName={setAeSeName}
               reportDate={reportDate}
               setReportDate={setReportDate}
+              mode={exportMode}
+              setMode={setExportMode}
+              copyStatus={copyStatus}
             />
 
             {/* About Developer & Specification Modal */}
@@ -1621,7 +1709,7 @@ Target NDR Platform:           ${ndrPlatform}
                   </div>
 
                   <button
-                    onClick={() => setShowPrintModal(true)}
+                    onClick={() => openExportModal('copy')}
                     className="flex items-center space-x-1.5 px-3 py-1.5 text-sm font-semibold rounded-md bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 transition shadow-2xs"
                     title="Copy formatted scoping report with customer and AE/SE details"
                   >
@@ -1629,7 +1717,7 @@ Target NDR Platform:           ${ndrPlatform}
                     <span>{copyStatus ? "Copied" : "Copy Brief"}</span>
                   </button>
                   <button
-                    onClick={() => setShowPrintModal(true)}
+                    onClick={() => openExportModal('csv')}
                     className="flex items-center space-x-1.5 px-3 py-1.5 text-sm font-semibold rounded-md bg-[#0073e6] hover:bg-[#005bb5] text-white transition shadow-xs"
                     title="Export official BOM items to CSV with customer and AE/SE details"
                   >
@@ -1637,7 +1725,7 @@ Target NDR Platform:           ${ndrPlatform}
                     <span>Export CSV</span>
                   </button>
                   <button
-                    onClick={() => setShowPrintModal(true)}
+                    onClick={() => openExportModal('print')}
                     className="flex items-center space-x-1.5 px-3 py-1.5 text-sm font-semibold rounded-md bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 transition shadow-2xs"
                     title="Generate executive printable PDF scoping brief with customer and AE/SE details"
                   >
@@ -2222,15 +2310,15 @@ Target NDR Platform:           ${ndrPlatform}
                   </div>
                   <div className="flex items-center space-x-2">
                     <button
-                      onClick={() => setShowPrintModal(true)}
+                      onClick={() => openExportModal('copy')}
                       className="px-3 py-1.5 rounded-md bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-semibold transition flex items-center gap-1"
-                      title="Copy or print scoping brief with customer and AE/SE details"
+                      title="Copy formatted brief with customer and AE/SE details"
                     >
-                      <Icon name="copy" className="w-3.5 h-3.5" />
+                      <Icon name={copyStatus ? "check" : "copy"} className="w-3.5 h-3.5" />
                       <span>Copy Brief</span>
                     </button>
                     <button
-                      onClick={() => setShowPrintModal(true)}
+                      onClick={() => openExportModal('csv')}
                       className="px-3 py-1.5 rounded-md bg-[#0073e6] hover:bg-[#005bb5] text-white font-semibold transition shadow-xs flex items-center gap-1"
                       title="Export BOM and scoping metadata to CSV"
                     >
@@ -2238,7 +2326,7 @@ Target NDR Platform:           ${ndrPlatform}
                       <span>Export CSV</span>
                     </button>
                     <button 
-                      onClick={() => setShowPrintModal(true)}
+                      onClick={() => openExportModal('print')}
                       className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 font-semibold rounded-md transition shadow-2xs flex items-center gap-1"
                       title="Generate executive printable PDF scoping brief with customer and AE/SE details"
                     >
