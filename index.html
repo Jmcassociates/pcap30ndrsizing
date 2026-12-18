@@ -707,7 +707,7 @@
       };
 
       const openGmailWeb = () => {
-        window.open('https://mail.google.com/mail/?view=cm&fs=1&to=jmccabe@zscaler.com&su=PCAP%203.0%20Calc.%20Question', '_blank');
+        window.open('https://mail.google.com/mail/?view=cm&fs=1&to=jmccabe@zscaler.com&su=%5BPCAP%203.0%20Sizing%20Inquiry%5D', '_blank');
       };
 
       return (
@@ -731,19 +731,41 @@
             {/* Modal Body */}
             <div className="p-5 space-y-4 text-sm text-slate-700 leading-relaxed">
               <div className="border border-blue-100 bg-blue-50/60 rounded-lg p-3.5 space-y-1">
-                <div className="text-sm font-bold text-slate-900">Created by: James McCabe</div>
+                <div className="text-sm font-bold text-slate-900">Maintained by: James McCabe</div>
                 <div className="text-sm text-slate-700 font-medium">Federal Solutions Architect</div>
                 <div className="text-sm text-slate-600">Zscaler Government Solutions (jmccabe@zscaler.com)</div>
               </div>
 
+              {/* Official Repository Section */}
+              <div className="border border-slate-200 bg-slate-50/80 rounded-lg p-3.5 space-y-2">
+                <div className="font-bold text-slate-900 text-xs flex items-center space-x-1.5">
+                  <Icon name="code" className="w-4 h-4 text-blue-600" />
+                  <span>Official Repository & Sizing Files</span>
+                </div>
+                <p className="text-xs text-slate-600">
+                  All active, up-to-date versions, documentation, and technical sizing manuals are maintained in the official GitHub repository:
+                </p>
+                <div className="pt-1">
+                  <a
+                    href="https://github.com/Jmcassociates/pcap30ndrsizing"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-mono text-xs font-bold text-blue-600 hover:text-blue-800 hover:underline break-all bg-white px-2 py-1 rounded border border-slate-200 inline-block"
+                  >
+                    https://github.com/Jmcassociates/pcap30ndrsizing
+                  </a>
+                </div>
+              </div>
+
+              {/* Inquiries Section */}
               <div className="space-y-2.5">
-                <h4 className="font-bold text-slate-900 text-sm">Specification & Formula Alignment</h4>
+                <h4 className="font-bold text-slate-900 text-sm">Inquiries & Feedback</h4>
                 <p className="text-slate-600 text-xs">
-                  Aligned with official ZIA PCAP 3.0 Product Management directives (Abhishek Gupta) for authenticated ZCC traffic capture sizing, 8 GB SLA base quota pooling, streaming media deductions, and 3-tier topology multipliers.
+                  For any inquiries, architectural reviews, or feature requests, please send an email with the specified subject line:
                 </p>
                 <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-500 font-mono text-sm">Email:</span>
+                    <span className="text-slate-500 font-mono text-sm">To:</span>
                     <button
                       type="button"
                       onClick={openGmailWeb}
@@ -756,7 +778,7 @@
                   <div className="flex items-center justify-between border-t border-slate-200 pt-1.5">
                     <span className="text-slate-500 font-mono text-sm">Subject:</span>
                     <span className="font-mono text-slate-800 bg-white px-2 py-0.5 rounded border border-slate-200 text-xs font-semibold">
-                      PCAP 3.0 Calc. Question
+                      [PCAP 3.0 Sizing Inquiry]
                     </span>
                   </div>
                 </div>
@@ -774,7 +796,7 @@
                   </button>
 
                   <a
-                    href="mailto:jmccabe@zscaler.com?subject=PCAP%203.0%20Calc.%20Question"
+                    href="mailto:jmccabe@zscaler.com?subject=%5BPCAP%203.0%20Sizing%20Inquiry%5D"
                     className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg text-sm border border-slate-300 transition"
                     title="Open default desktop mail application"
                   >
