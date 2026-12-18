@@ -442,6 +442,13 @@
         expected: "Customer designated cloud storage bucket (AWS S3 with SSE-KMS/SSE-C, Azure Blob, or GCS) and consuming NDR analytics engine (Vectra AI, Corelight, ExtraHop, Darktrace, Gigamon, Splunk / SIEM). Vectra AI supports AWS and Azure only; Corelight and ExtraHop support AWS, Azure, and GCP.",
         source: "Enterprise Cloud Infrastructure & Security Operations teams.",
         impact: "Governs IAM bucket write permissions, KMS encryption policies, and Layer 2 synthetic header framing in PCAPNG files."
+      },
+      policyScope: {
+        id: "policyScope",
+        label: "Advanced: Custom Policy Scope (%)",
+        expected: "Percentage of authenticated ZCC traffic scoped for NDR capture. Default is 100% (organization-wide capture). Adjust downward when the customer only targets specific high-risk users, servers, or subnets.",
+        source: "ZIA Admin Portal > Policy > Traffic Capture / NDR Rules (scoping capture to target user groups, departments, or critical server segments).",
+        impact: "Scales down the Extra GB Add-On calculation proportionally: Extra GB = Eligible Extra GB × Topology Multiplier × (Scope % / 100). Reduces required add-on SKU capacity when capture is intentionally restricted to a subset of users."
       }
     };
 
@@ -2137,8 +2144,22 @@ Target NDR Platform:           ${ndrPlatform}
                     {/* Policy Scope Override */}
                     <div className="space-y-1.5 bg-white p-3.5 rounded-lg border border-blue-100 shadow-2xs">
                       <div className="flex justify-between items-center text-xs font-bold text-slate-800">
-                        <span>Custom Policy Scope</span>
-                        <span className="text-blue-800 font-mono">{customPolicyScopePct}%</span>
+                        <div className="flex items-center space-x-1.5">
+                          <span>Custom Policy Scope</span>
+                          <button
+                            type="button"
+                            onClick={() => setActiveHelp(activeHelp === 'policyScope' ? null : 'policyScope')}
+                            className={`p-1 rounded-full transition flex items-center justify-center ${
+                              activeHelp === 'policyScope' 
+                                ? 'text-white bg-blue-600 shadow-xs' 
+                                : 'text-blue-600 bg-blue-50 hover:bg-blue-100 hover:text-blue-800 border border-blue-200'
+                            }`}
+                            title="What does moving this slider do?"
+                          >
+                            <Icon name="help-circle" className="w-3 h-3" />
+                          </button>
+                        </div>
+                        <span className="text-blue-800 font-mono font-bold">{customPolicyScopePct}%</span>
                       </div>
                       <input 
                         type="range" 
@@ -2149,7 +2170,53 @@ Target NDR Platform:           ${ndrPlatform}
                         onChange={(e) => setCustomPolicyScopePct(parseInt(e.target.value))}
                         className="w-full h-1.5 bg-slate-200 rounded-lg cursor-pointer"
                       />
-                      <p className="text-[11px] text-slate-600">% of authenticated traffic scoped for NDR capture.</p>
+                      <div className="flex flex-wrap gap-1 pt-0.5">
+                        {[100, 80, 50, 25].map((pct) => (
+                          <button
+                            key={pct}
+                            type="button"
+                            onClick={() => setCustomPolicyScopePct(pct)}
+                            className={`text-[10px] px-1.5 py-0.5 rounded font-semibold transition border ${
+                              customPolicyScopePct === pct
+                                ? 'bg-blue-600 text-white border-blue-600'
+                                : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                            }`}
+                          >
+                            {pct === 100 ? '100% (All)' : `${pct}%`}
+                          </button>
+                        ))}
+                      </div>
+                      <p className="text-[11px] text-slate-600 leading-tight">
+                        {customPolicyScopePct === 100 
+                          ? "100% default: Captures all authenticated ZCC user traffic." 
+                          : `Restricts capture to ${customPolicyScopePct}% of users/traffic (e.g. VIPs, admin groups, subnets), reducing Extra GB Add-On sizing.`}
+                      </p>
+                      {activeHelp === 'policyScope' && (
+                        <div className="mt-2 bg-blue-50/90 border border-blue-200 rounded-lg p-2.5 text-[11px] text-slate-700 space-y-1.5 animate-fade-in">
+                          <div className="font-bold text-blue-900 text-xs flex items-center justify-between">
+                            <span>How Policy Scope Affects Sizing</span>
+                            <button
+                              type="button"
+                              onClick={() => setActiveHelp(null)}
+                              className="text-slate-400 hover:text-slate-700"
+                            >
+                              <Icon name="x" className="w-3 h-3" />
+                            </button>
+                          </div>
+                          <p>
+                            • <strong>100% (Default):</strong> Sizing assumes the customer applies NDR capture to all authenticated enterprise users.
+                          </p>
+                          <p>
+                            • <strong>&lt; 100% (Targeted Capture):</strong> Use when the customer intends to scope NDR policies only to specific VIPs, admin groups, or critical server VLANs.
+                          </p>
+                          <p>
+                            • <strong>Mathematical Impact:</strong> Scales down the calculated Extra GB Add-On SKU quantity proportionally:
+                            <span className="block font-mono text-[10px] bg-white border border-blue-200 rounded p-1 mt-1 text-blue-950 font-semibold">
+                              Extra GB = Eligible Extra &times; Multiplier &times; ({customPolicyScopePct}%)
+                            </span>
+                          </p>
+                        </div>
+                      )}
                     </div>
 
                     {/* Cloud Storage Destination */}
