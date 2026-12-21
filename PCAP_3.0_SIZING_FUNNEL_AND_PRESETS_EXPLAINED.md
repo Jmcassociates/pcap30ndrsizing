@@ -110,7 +110,7 @@ $$\text{Total Extra SKU Qty} = \text{Extra GB/user/mo} \times \text{Licensed Use
 
 ---
 
-### 6. Official CPQ Bill of Materials (BOM)
+### 6. Official CPQ BOM
 
 | Part Number | Description | Required Quantity | Licensing Metric |
 | :--- | :--- | :--- | :--- |
