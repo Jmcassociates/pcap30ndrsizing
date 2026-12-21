@@ -5,7 +5,7 @@
 
 ## 1. Overview and Purpose
 
-The Zscaler PCAP 3.0 BOM & Storage Sizing Calculator v2.1 is a standalone, client-side architectural modeling tool designed for Federal and Enterprise Solutions Architects, Sales Engineers, Product Managers, and Security Executives. The application models network traffic capture volumes across Zscaler Internet Access (ZIA) Service Edges, applies official Product Management (PM) topology reduction factors, estimates customer cloud storage footprints, and generates exact Bill of Materials (BOM) SKU quantities for CPQ and procurement pipelines.
+The Zscaler PCAP 3.0 BOM & Storage Sizing Calculator v2.1 is a standalone, client-side architectural modeling tool designed for Federal and Enterprise Solutions Architects, SEs, Product Managers, Account Executives. The application models network traffic capture volumes across Zscaler Internet Access (ZIA) Service Edges, applies official Product Management (PM) topology reduction factors, estimates customer cloud storage footprints, and generates exact Bill of Materials (BOM) SKU quantities for CPQ and procurement pipelines.
 
 The v2.1 edition incorporates the official PCAP 3.0 sizing formula defined by Product Management (Abhishek Gupta), sizing strictly against Authenticated ZCC traffic, deducting Streaming Media bypass, and applying customer deployment topology factors (Cloud DC Only 50%, Cloud DC + PZEN 30%, and Only PZEN 0%).
 
