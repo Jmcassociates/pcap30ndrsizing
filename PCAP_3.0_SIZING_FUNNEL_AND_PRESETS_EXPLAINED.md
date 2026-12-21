@@ -9,7 +9,7 @@
 
 ### Executive Summary
 
-To accurately model tenant ingestion and determine CPQ Bill of Materials (BOM) SKU requirements for Zscaler Traffic Capture for NDR (PCAP 3.0), the calculator employs the official Product Management sizing derivation funnel.
+To accurately model tenant ingestion and determine CPQ BOM SKU requirements for Zscaler Traffic Capture for NDR (PCAP 3.0), the calculator employs the official Product Management sizing derivation funnel.
 
 This document clarifies the four-step calculation process, the mathematical rationale behind deployment topology reduction factors (50%, 30%, and 0%), and the field procedure for Sales Engineers extracting discovery metrics from production telemetry.
 
