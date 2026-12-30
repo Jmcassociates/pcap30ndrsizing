@@ -1,13 +1,13 @@
-# Zscaler PCAP 3.0 (Traffic Capture for NDR) BOM & Storage Sizing Calculator v2.1
+# Zscaler PCAP 3.0 (Traffic Capture for NDR) BOM & Storage Sizing Calculator v2.2
 **Official Product Management & Sales Engineering Sizing Model**
 
 ---
 
 ## 1. Overview and Purpose
 
-The Zscaler PCAP 3.0 BOM & Storage Sizing Calculator v2.1 is a standalone, client-side architectural modeling tool designed for Federal and Enterprise Solutions Architects, SEs, Product Managers, and Account Executives. The application models network traffic capture volumes across ZIA Service Edges, applies official Product Management topology reduction factors, estimates customer cloud storage footprints, and generates exact BOM SKU quantities for CPQ and procurement pipelines.
+The Zscaler PCAP 3.0 BOM & Storage Sizing Calculator v2.2 is a standalone, client-side architectural modeling tool designed for Federal and Enterprise Solutions Architects, SEs, Product Managers, and Account Executives. The application models network traffic capture volumes across ZIA Service Edges, applies official Product Management topology reduction factors, estimates customer cloud storage footprints, and generates exact BOM SKU quantities for CPQ and procurement pipelines.
 
-The v2.1 edition incorporates the official PCAP 3.0 sizing formula defined by Product Management (Abhishek Gupta), sizing strictly against Authenticated ZCC traffic, deducting Streaming Media bypass, and applying customer deployment topology factors (Cloud DC Only 50%, Cloud DC + PZEN 30%, and Only PZEN 0%).
+The sizing engine incorporates the official PCAP 3.0 sizing formula defined by Product Management (Abhishek Gupta), sizing strictly against Authenticated ZCC traffic, deducting Streaming Media bypass, and applying customer deployment topology factors (Cloud DC Only 50%, Cloud DC + PZEN 30%, and Only PZEN 0%).
 
 The application runs natively in any modern web browser without requiring backend servers, Node.js build pipelines, external databases, or network telemetry backchannels.
 
@@ -124,6 +124,18 @@ Navigate to `http://localhost:8080/pcap30calc-v2-2.html`.
 
 ---
 
-## 9. Security and Compliance Notice
+## 9. Version History and Archive
+
+| Version | Release Artifact | Key Architectural Updates |
+| :--- | :--- | :--- |
+| **v2.2 (Current)** | `pcap30calc-v2-2.html` | Added bidirectional Maestro monthly total ingest calculator with live GB/TB unit toggle; added ExtraHop NDR engine; integrated NDR-to-Cloud storage compatibility filtering (Vectra AI constrained to AWS/Azure); added Custom Policy Scope interactive formula guide and quick presets; purged redundant `index.html`. |
+| **v2.1 (Baseline)** | `pcap30calc-v2-1.html` | Implemented official Product Management 3-Topology sizing formula (Abhishek Gupta); authenticated ZCC baseline, 8 GB base SLA pooled quota, streaming deduction, and 64 MB flow cutoff reduction factors. |
+| **v2.0** | `pcap30calc-v2-0.html` | Initial field sizing prototype with dynamic retention storage modeling and CPQ BOM output. |
+
+*Note: Past releases are permanently archived in Git tags (`v2.1`, `v2.2`). To retrieve an exact historical release, use `git checkout tags/<version>` or download from the GitHub Releases/Tags view.*
+
+---
+
+## 10. Security and Compliance Notice
 
 The calculator executes all calculations locally within browser memory. No customer parameters, network telemetry, or discovery metrics are stored or transmitted across external networks.
