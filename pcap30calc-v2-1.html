@@ -410,8 +410,8 @@
       },
       authUsage: {
         id: "authUsage",
-        label: "2. ZCC Auth Usage (GB/user/month)",
-        expected: "Average monthly outbound network traffic generated strictly by authenticated Zscaler Client Connector (ZCC) endpoints per user. Unauthenticated traffic, GRE tunnels, and guest Wi-Fi must NOT be included.",
+        label: "2. ZCC Auth Usage (GB/user/month or Maestro Total)",
+        expected: "Monthly outbound network traffic generated strictly by authenticated Zscaler Client Connector (ZCC) endpoints. Sales Engineers can input either the per-user rate (GB/user/month) or the aggregate monthly tenant traffic from Maestro (Total GB or TB). The calculator automatically divides Maestro totals by licensed seats to establish the per-user baseline.",
         source: "Maestro > Account Explorer > Traffic > ZIA Auth (or ZIA Web Insights > Bandwidth tab filtered by Authenticated Users).",
         impact: "Establishes ZCC authenticated usage baseline before deducting the 8 GB included SLA quota."
       },
@@ -673,7 +673,7 @@
                         In Maestro, navigate to: <code className="font-mono bg-white px-1.5 py-0.5 rounded border border-blue-200 font-bold text-blue-900">Maestro &rarr; Account Explorer &rarr; Traffic &rarr; ZIA Auth</code>.
                       </p>
                       <p className="text-xs text-slate-600">
-                        This metric represents strictly authenticated user traffic across managed ZCC endpoints over the trailing 30-day window. Divide total monthly ZIA Auth GB by licensed user count to find <strong>GB / user / month</strong>.
+                        This metric represents strictly authenticated user traffic across managed ZCC endpoints over the trailing 30-day window. You can toggle to <strong>Maestro Total</strong> directly in Input 2 and enter this aggregate total (in GB or TB); the calculator divides by licensed user seats automatically.
                       </p>
                     </div>
 
@@ -1088,9 +1088,58 @@
       // Core Inputs
       const [userSeats, setUserSeats] = useState(5000);
       const [grossAuthGbPerUser, setGrossAuthGbPerUser] = useState(20);
+      const [authInputMode, setAuthInputMode] = useState('per_user'); // 'per_user' | 'maestro'
+      const [maestroTotalVal, setMaestroTotalVal] = useState(100000);
+      const [maestroUnit, setMaestroUnit] = useState('GB'); // 'GB' | 'TB'
       const [streamingBypassGbPerUser, setStreamingBypassGbPerUser] = useState(2);
       const [topologyId, setTopologyId] = useState("cloud_dc");
       const [retentionDays, setRetentionDays] = useState(14);
+
+      // Maestro Ingest Calculations & Synchronizations
+      const handleSeatsChange = (val) => {
+        const seats = Math.max(1, parseInt(val) || 1);
+        setUserSeats(seats);
+        if (authInputMode === 'maestro') {
+          const totalGb = maestroUnit === 'TB' ? (parseFloat(maestroTotalVal) || 0) * 1024 : (parseFloat(maestroTotalVal) || 0);
+          setGrossAuthGbPerUser(Number((totalGb / seats).toFixed(2)));
+        } else {
+          const totalGb = Math.round(grossAuthGbPerUser * seats);
+          setMaestroTotalVal(maestroUnit === 'TB' ? Number((totalGb / 1024).toFixed(2)) : totalGb);
+        }
+      };
+
+      const handleAuthModeToggle = (mode) => {
+        setAuthInputMode(mode);
+        if (mode === 'maestro') {
+          const totalGb = Math.round(grossAuthGbPerUser * userSeats);
+          setMaestroTotalVal(maestroUnit === 'TB' ? Number((totalGb / 1024).toFixed(2)) : totalGb);
+        } else {
+          const totalGb = maestroUnit === 'TB' ? (parseFloat(maestroTotalVal) || 0) * 1024 : (parseFloat(maestroTotalVal) || 0);
+          setGrossAuthGbPerUser(userSeats > 0 ? Number((totalGb / userSeats).toFixed(2)) : 0);
+        }
+      };
+
+      const handleMaestroTotalChange = (val) => {
+        setMaestroTotalVal(val);
+        const parsed = parseFloat(val);
+        if (!isNaN(parsed) && parsed >= 0) {
+          const totalGb = maestroUnit === 'TB' ? parsed * 1024 : parsed;
+          const safe = Math.max(1, Number(userSeats) || 1);
+          setGrossAuthGbPerUser(Number((totalGb / safe).toFixed(2)));
+        }
+      };
+
+      const handleMaestroUnitToggle = (unit) => {
+        if (unit === maestroUnit) return;
+        setMaestroUnit(unit);
+        if (unit === 'TB') {
+          const currentGb = parseFloat(maestroTotalVal) || (grossAuthGbPerUser * userSeats);
+          setMaestroTotalVal(Number((currentGb / 1024).toFixed(2)));
+        } else {
+          const currentTb = parseFloat(maestroTotalVal) || ((grossAuthGbPerUser * userSeats) / 1024);
+          setMaestroTotalVal(Math.round(currentTb * 1024));
+        }
+      };
 
       // Advanced & Ecosystem Controls
       const [isAdvanced, setIsAdvanced] = useState(false);
@@ -1796,6 +1845,9 @@ Target NDR Platform:           ${ndrPlatform}
                     onClick={() => {
                       setUserSeats(5000);
                       setGrossAuthGbPerUser(20);
+                      setAuthInputMode('per_user');
+                      setMaestroTotalVal(100000);
+                      setMaestroUnit('GB');
                       setStreamingBypassGbPerUser(2);
                       setTopologyId("cloud_dc");
                       setRetentionDays(14);
@@ -1835,7 +1887,7 @@ Target NDR Platform:           ${ndrPlatform}
                           min="1"
                           max="500000"
                           value={userSeats}
-                          onChange={(e) => setUserSeats(Math.max(1, parseInt(e.target.value) || 1))}
+                          onChange={(e) => handleSeatsChange(e.target.value)}
                           className="w-20 bg-transparent text-right font-mono text-sm text-slate-900 font-bold focus:outline-none"
                         />
                         <span className="text-xs text-slate-500 font-mono">seats</span>
@@ -1848,7 +1900,7 @@ Target NDR Platform:           ${ndrPlatform}
                       max="50000"
                       step="100"
                       value={Math.min(50000, Math.max(100, Number(userSeats) || 100))}
-                      onChange={(e) => setUserSeats(parseInt(e.target.value))}
+                      onChange={(e) => handleSeatsChange(e.target.value)}
                       className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer"
                     />
                     <div className="flex justify-between text-xs text-slate-500 font-mono">
@@ -1858,7 +1910,7 @@ Target NDR Platform:           ${ndrPlatform}
                     </div>
                   </div>
 
-                  {/* Input 2: Gross ZIA Authenticated Usage */}
+                  {/* Input 2: ZCC Authenticated Usage (Per-User or Maestro Total) */}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center space-x-1.5">
@@ -1878,34 +1930,128 @@ Target NDR Platform:           ${ndrPlatform}
                           <Icon name="help-circle" className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                      <div className="flex items-center space-x-1 bg-slate-50 border border-slate-300 rounded px-2 py-0.5">
-                        <input
-                          type="number"
-                          min="0"
-                          max="500"
-                          step="0.5"
-                          value={grossAuthGbPerUser}
-                          onChange={(e) => setGrossAuthGbPerUser(Math.max(0, parseFloat(e.target.value) || 0))}
-                          className="w-16 bg-transparent text-right font-mono text-sm text-slate-900 font-bold focus:outline-none"
-                        />
-                        <span className="text-xs text-slate-500 font-mono">GB/u/mo</span>
+
+                      {/* Mode Toggle Pills: Per-User vs Maestro Total */}
+                      <div className="flex bg-slate-100 p-0.5 rounded border border-slate-200 text-[10px] font-semibold">
+                        <button
+                          type="button"
+                          onClick={() => handleAuthModeToggle('per_user')}
+                          className={`px-1.5 py-0.5 rounded transition ${
+                            authInputMode === 'per_user'
+                              ? 'bg-blue-600 text-white shadow-2xs font-bold'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                          title="Enter directly in GB per user per month"
+                        >
+                          GB/User
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleAuthModeToggle('maestro')}
+                          className={`px-1.5 py-0.5 rounded transition flex items-center space-x-0.5 ${
+                            authInputMode === 'maestro'
+                              ? 'bg-blue-600 text-white shadow-2xs font-bold'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                          title="Enter total monthly authenticated traffic from Maestro"
+                        >
+                          <span>Maestro</span>
+                        </button>
                       </div>
                     </div>
+
                     {activeHelp === 'authUsage' && <HelpCard guide={PARAMETER_GUIDES.authUsage} onClose={() => setActiveHelp(null)} />}
-                    <input
-                      type="range"
-                      min="1"
-                      max="60"
-                      step="1"
-                      value={Math.min(60, Math.max(1, Number(grossAuthGbPerUser) || 1))}
-                      onChange={(e) => setGrossAuthGbPerUser(parseFloat(e.target.value))}
-                      className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer"
-                    />
-                    <div className="flex justify-between text-xs text-slate-500 font-mono">
-                      <span>1 GB</span>
-                      <span>Total: <strong className="text-slate-800">{formatNum(calcs.totalGrossAuthGb)} GB/mo</strong></span>
-                      <span>60 GB</span>
-                    </div>
+
+                    {authInputMode === 'per_user' ? (
+                      <>
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-slate-500 font-medium">Per-User Rate</span>
+                          <div className="flex items-center space-x-1 bg-slate-50 border border-slate-300 rounded px-2 py-0.5">
+                            <input
+                              type="number"
+                              min="0"
+                              max="500"
+                              step="0.5"
+                              value={grossAuthGbPerUser}
+                              onChange={(e) => {
+                                const val = Math.max(0, parseFloat(e.target.value) || 0);
+                                setGrossAuthGbPerUser(val);
+                                const total = val * userSeats;
+                                setMaestroTotalVal(maestroUnit === 'TB' ? Number((total / 1024).toFixed(2)) : Math.round(total));
+                              }}
+                              className="w-16 bg-transparent text-right font-mono text-sm text-slate-900 font-bold focus:outline-none"
+                            />
+                            <span className="text-xs text-slate-500 font-mono">GB/u/mo</span>
+                          </div>
+                        </div>
+
+                        <input
+                          type="range"
+                          min="1"
+                          max="60"
+                          step="0.5"
+                          value={Math.min(60, Math.max(1, Number(grossAuthGbPerUser) || 1))}
+                          onChange={(e) => {
+                            const val = parseFloat(e.target.value);
+                            setGrossAuthGbPerUser(val);
+                            const total = val * userSeats;
+                            setMaestroTotalVal(maestroUnit === 'TB' ? Number((total / 1024).toFixed(2)) : Math.round(total));
+                          }}
+                          className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer"
+                        />
+
+                        <div className="flex justify-between text-xs text-slate-500 font-mono">
+                          <span>1 GB</span>
+                          <span>Maestro: <strong className="text-slate-800">{formatNum(calcs.totalGrossAuthGb)} GB/mo</strong></span>
+                          <span>60 GB</span>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-slate-500 font-medium">Maestro Monthly Total</span>
+                          <div className="flex items-center space-x-1 bg-slate-50 border border-slate-300 rounded px-1.5 py-0.5">
+                            <input
+                              type="number"
+                              min="0"
+                              step={maestroUnit === 'TB' ? '0.1' : '100'}
+                              value={maestroTotalVal}
+                              onChange={(e) => handleMaestroTotalChange(e.target.value)}
+                              placeholder={maestroUnit === 'TB' ? 'e.g. 100' : 'e.g. 100000'}
+                              className="w-20 bg-transparent text-right font-mono text-sm text-slate-900 font-bold focus:outline-none"
+                            />
+                            <div className="flex bg-slate-200/80 rounded p-0.5 text-[9px] font-bold">
+                              <button
+                                type="button"
+                                onClick={() => handleMaestroUnitToggle('GB')}
+                                className={`px-1 py-0.2 rounded transition ${maestroUnit === 'GB' ? 'bg-white text-blue-900 shadow-2xs font-bold' : 'text-slate-600'}`}
+                              >
+                                GB
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleMaestroUnitToggle('TB')}
+                                className={`px-1 py-0.2 rounded transition ${maestroUnit === 'TB' ? 'bg-white text-blue-900 shadow-2xs font-bold' : 'text-slate-600'}`}
+                              >
+                                TB
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="bg-blue-50/80 border border-blue-200/80 rounded px-2.5 py-1.5 flex items-center justify-between text-xs animate-fade-in">
+                          <span className="text-slate-600 font-medium">Calculated Rate:</span>
+                          <span className="font-mono font-bold text-blue-900">
+                            {grossAuthGbPerUser.toFixed(2)} GB / u / mo
+                          </span>
+                        </div>
+
+                        <div className="flex justify-between items-center text-[11px] text-slate-500 font-mono">
+                          <span>{formatNum(maestroUnit === 'TB' ? (parseFloat(maestroTotalVal) || 0) * 1024 : (parseFloat(maestroTotalVal) || 0))} GB</span>
+                          <span>&divide; {formatNum(userSeats)} seats</span>
+                        </div>
+                      </>
+                    )}
                   </div>
 
                   {/* Input 3: Streaming Media Bypass Deduction */}
