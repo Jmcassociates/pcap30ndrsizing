@@ -31,9 +31,9 @@ The calculation engine enforces immutable Zscaler Service Edge shared-memory cap
 To extract baseline discovery parameters from production tenant telemetry:
 
 1. **Authenticated Monthly Egress per User**: Navigate strictly to `Maestro -> Account Explorer -> Traffic -> ZIA Auth`. Divide total monthly authenticated egress volume by active licensed user seats (or use the Maestro Total Ingest toggle in the calculator).
-   *Critical SE Sourcing Rule: Do not use ZIA Analytics / Web Insights for ZCC authenticated user traffic. Web Insights reports aggregate datacenter and location egress only and cannot isolate individual ZCC authenticated user tokens.*
+   *Critical SE Sourcing Rule: Don't use ZIA Analytics / Web Insights for ZCC authenticated user traffic. Web Insights reports aggregate datacenter and location egress only and can't isolate individual ZCC authenticated user tokens.*
 2. **Streaming Media Bandwidth**: In `ZIA Web Insights -> Bandwidth`, filter by `Network Application Category = Streaming Media` over the prior 30 days to determine streaming GB/user/month (recommended baseline: 2 GB/user/month).
-3. **Unauthenticated / GRE Traffic Policy**: Do not size or quote PCAP 3.0 for unauthenticated traffic or raw GRE/IPsec tunnels. Route all unauthenticated capture requests directly to Product Management for architectural review.
+3. **Unauthenticated / GRE Traffic Policy**: Don't size or quote PCAP 3.0 for unauthenticated traffic or raw GRE/IPsec tunnels. Route all unauthenticated capture requests directly to Product Management for architectural review.
 
 ---
 
@@ -67,7 +67,7 @@ Extra GB SKU Qty = Extra GB/user/mo * Licensed User Seats
 All authenticated traffic is processed by public Zscaler Cloud Data Centers. Because Zscaler terminates packet capture after 64 MB per individual connection, bulk file transfers and prolonged downloads are truncated while preserving security handshakes and metadata. This operational characteristic reduces eligible overage volume by 50%.
 
 ### 5.2 Cloud DC + PZEN / Hybrid (30% Multiplier)
-A hybrid architecture where branch and campus traffic processes through on-premises Private ZIA Service Edges (PZEN). Traffic captured directly on customer-owned PZEN hardware does not consume Zscaler cloud capture infrastructure. Combined with the 64 MB cloud flow truncation ceiling, billable cloud extra volume drops to 30%.
+A hybrid architecture where branch and campus traffic processes through on-premises Private ZIA Service Edges (PZEN). Traffic captured directly on customer-owned PZEN hardware doesn't consume Zscaler cloud capture infrastructure. Combined with the 64 MB cloud flow truncation ceiling, billable cloud extra volume drops to 30%.
 
 ### 5.3 Only PZEN / 100% On-Prem (0% Multiplier)
 In an entirely on-premises PZEN environment, packet capture execution occurs entirely on customer hardware. The tenant requires only the base `ZIA_TRAFFIC_CAPTURE_ADVANCE` SKU. Zero add-on Extra GB SKUs (`ZIA-TRAFFIC-CAP-EXTRAGB-PRE`) are required.

@@ -415,7 +415,7 @@
         id: "authUsage",
         label: "2. ZCC Auth Usage (GB/user/month or Maestro Total)",
         expected: "Monthly outbound network traffic generated strictly by authenticated Zscaler Client Connector (ZCC) endpoints. Sales Engineers can input either the per-user rate (GB/user/month) or the aggregate monthly tenant traffic from Maestro (Total GB or TB). The calculator automatically divides Maestro totals by licensed seats to establish the per-user baseline.",
-        source: "Maestro > Account Explorer > Traffic > ZIA Auth. (Note: ZIA Analytics / Web Insights only reports aggregate datacenter/location traffic and cannot be used for ZCC auth sizing).",
+        source: "Maestro > Account Explorer > Traffic > ZIA Auth. (Note: ZIA Analytics / Web Insights only reports aggregate datacenter/location traffic and can't be used for ZCC auth sizing).",
         impact: "Establishes ZCC authenticated usage baseline before deducting the 8 GB included SLA quota."
       },
       streaming: {
@@ -705,7 +705,7 @@
                       <span>Unauthenticated & Tunnel Traffic Policy</span>
                     </h4>
                     <p className="text-slate-800 leading-relaxed font-medium">
-                      <strong>Do not advise or quote for All ZIA traffic or Unauthenticated traffic.</strong>
+                      <strong>Don't advise or quote for All ZIA traffic or Unauthenticated traffic.</strong>
                     </p>
                   </div>
 
