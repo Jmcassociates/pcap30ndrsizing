@@ -1,11 +1,11 @@
-# Zscaler PCAP 3.0 (Traffic Capture for NDR) BOM & Storage Sizing Calculator v2.3
+# Zscaler PCAP 3.0 (Traffic Capture for NDR) BOM & Storage Sizing Calculator v2.2
 **Official Product Management & Sales Engineering Sizing Model**
 
 ---
 
 ## 1. Overview and Purpose
 
-The Zscaler PCAP 3.0 BOM & Storage Sizing Calculator v2.3 is a standalone, client-side architectural modeling tool designed for Federal and Enterprise Solutions Architects, SEs, Product Managers, and Account Executives. The application models network traffic capture volumes across ZIA Service Edges, applies official Product Management topology reduction factors, estimates customer cloud storage footprints, and generates exact BOM SKU quantities for CPQ and procurement pipelines.
+The Zscaler PCAP 3.0 BOM & Storage Sizing Calculator v2.2 is a standalone, client-side architectural modeling tool designed for Federal and Enterprise Solutions Architects, SEs, Product Managers, and Account Executives. The application models network traffic capture volumes across ZIA Service Edges, applies official Product Management topology reduction factors, estimates customer cloud storage footprints, and generates exact BOM SKU quantities for CPQ and procurement pipelines.
 
 The sizing engine incorporates the official PCAP 3.0 sizing formula defined by Product Management (Abhishek Gupta), sizing strictly against Authenticated ZCC traffic, deducting Streaming Media bypass, and applying customer deployment topology factors (Cloud DC Only 50%, Cloud DC + PZEN 30%, and Only PZEN 0%).
 
@@ -115,16 +115,16 @@ cd pcap30ndrsizing
 ```
 
 ### 8.2 Execution Procedures
-Open `pcap30calc-v2-3.html` directly in any modern browser:
-- **macOS**: `open pcap30calc-v2-3.html`
-- **Linux**: `xdg-open pcap30calc-v2-3.html`
-- **Windows**: `start pcap30calc-v2-3.html`
+Open `pcap30calc-v2-2.html` directly in any modern browser:
+- **macOS**: `open pcap30calc-v2-2.html`
+- **Linux**: `xdg-open pcap30calc-v2-2.html`
+- **Windows**: `start pcap30calc-v2-2.html`
 
 Alternatively, serve over standard HTTP:
 ```bash
 python3 -m http.server 8080
 ```
-Navigate to `http://localhost:8080/pcap30calc-v2-3.html`.
+Navigate to `http://localhost:8080/pcap30calc-v2-2.html`.
 
 ---
 
@@ -132,12 +132,11 @@ Navigate to `http://localhost:8080/pcap30calc-v2-3.html`.
 
 | Version | Release Artifact | Key Architectural Updates |
 | :--- | :--- | :--- |
-| **v2.3 (Current)** | `pcap30calc-v2-3.html` | Enforced Maestro-exclusive telemetry for ZCC authenticated usage (explicitly documenting that ZIA Web Insights measures location/datacenter traffic only); added On-Premises / BYOS storage retention model ($0.00 cloud storage cost for Splunk On-Prem, MinIO, SAN/NAS); added explicit Customer Infrastructure TCO boundary disclaimers across BOM and KPI cards. |
-| **v2.2** | `archive/pcap30calc-v2-2.html` | Added bidirectional Maestro monthly total ingest calculator with live GB/TB unit toggle; added ExtraHop NDR engine; integrated NDR-to-Cloud storage compatibility filtering (Vectra AI constrained to AWS/Azure); added Custom Policy Scope interactive formula guide and quick presets; purged redundant `index.html`. |
+| **v2.2 (Current)** | `pcap30calc-v2-2.html` | Added bidirectional Maestro monthly total ingest calculator with live GB/TB unit toggle; enforced Maestro-exclusive telemetry for ZCC authenticated usage (documenting that ZIA Web Insights measures location/datacenter traffic only); added On-Premises / BYOS storage retention model ($0.00 cloud storage cost for Splunk On-Prem, MinIO, SAN/NAS); added ExtraHop NDR engine; integrated NDR-to-Cloud storage compatibility filtering (Vectra AI constrained to AWS/Azure); added Customer Infrastructure TCO boundary disclaimers across BOM and KPI cards; purged redundant `index.html`. |
 | **v2.1** | `archive/pcap30calc-v2-1.html` | Implemented official Product Management 3-Topology sizing formula (Abhishek Gupta); authenticated ZCC baseline, 8 GB base SLA pooled quota, streaming deduction, and 64 MB flow cutoff reduction factors. |
 | **v2.0** | `pcap30calc-v2-0.html` | Initial field sizing prototype with dynamic retention storage modeling and CPQ BOM output. |
 
-*Note: Past releases are permanently archived in the `/archive` folder and Git tags (`v2.1`, `v2.2`, `v2.3`). To retrieve an exact historical release, open the corresponding file from `/archive` or checkout from GitHub Releases/Tags view.*
+*Note: Past releases are permanently archived in the `/archive` folder and Git tags (`v2.1`, `v2.2`). To retrieve an exact historical release, open the corresponding file from `/archive` or checkout from GitHub Releases/Tags view.*
 
 ---
 

@@ -5,15 +5,16 @@
   SE Field Guide & Sizing Edition (Auth Traffic, 8GB Base SLA, Streaming Bypass & 3-Topology Reductions).
   Author: James McCabe, Federal Solutions Architect, Zscaler Government Solutions (jmccabe@zscaler.com)
   
-  JMc - 2026-12-30 - Bumping to v2.2 with bidirectional Maestro Total calculator (GB/TB), ExtraHop engine, and NDR storage matrix.
+  JMc - 2026-12-30 - v2.2 Field Edition: Maestro Total Ingest Mode (GB/TB), Maestro-exclusive auth telemetry enforcement, On-Premises/BYOS storage retention ($0.00 cloud), ExtraHop engine, and customer TCO storage cost disclaimers.
   1. Base Quota: 8 GB/user/month SLA included in Base SKU (ZIA_TRAFFIC_CAPTURE_ADVANCE).
-  2. Telemetry Scope: Authenticated ZCC traffic only from Maestro (Account Explorer > Traffic > ZIA Auth).
+  2. Telemetry Scope: Authenticated ZCC traffic strictly from Maestro (Account Explorer > Traffic > ZIA Auth). ZIA Web Insights excluded as it reports datacenter/location only.
   3. Streaming Protocols Bypass: Deducts Network Application Category = Streaming Media (e.g. 2 GB/user/month).
   4. Topology Multipliers (64MB Flow Cutoff + Edge Processing):
      - Cloud DC Only: 50% multiplier applied to eligible extra GB.
      - Cloud DC + PZEN (Hybrid): 30% multiplier applied to eligible extra GB.
      - Only PZEN (100% On-Prem): 0% Extra GB SKU needed (fits 100% in Base SKU).
   5. Policy Scope: Unauthenticated and bulk GRE/IPsec traffic excluded.
+  6. Customer Storage: Cloud/On-Prem storage costs are customer 3rd-party infrastructure estimates (FYI only, not billed by Zscaler).
 -->
 <head>
   <meta charset="UTF-8">
@@ -360,24 +361,26 @@
       { id: "azure_hot", name: "Azure Blob Hot ($0.018/GB/mo)", rate: 0.018 },
       { id: "azure_cool", name: "Azure Blob Cool ($0.010/GB/mo)", rate: 0.010 },
       { id: "gcp_std", name: "Google Cloud Standard ($0.020/GB/mo)", rate: 0.020 },
-      { id: "splunk_ndr", name: "Splunk / Cloud SIEM Ingest (~$0.15/GB)", rate: 0.150 }
+      { id: "splunk_ndr", name: "Splunk / Cloud SIEM Ingest (~$0.15/GB)", rate: 0.150 },
+      { id: "onprem_byos", name: "On-Premises / BYOS (Splunk On-Prem, MinIO, SAN/NAS - $0.00 Cloud)", rate: 0.000 }
     ];
 
     // Supported Cloud Storage targets and NDR engine ecosystem matrix
     const ALL_CLOUD_STORAGE = [
-      { id: "AWS S3 with SSE-KMS / SSE-C", name: "AWS S3 (SSE-KMS / SSE-C)", provider: "aws" },
-      { id: "Microsoft Azure Blob Storage", name: "Microsoft Azure Blob Storage", provider: "azure" },
-      { id: "Google Cloud Storage (GCS)", name: "Google Cloud Storage (GCS)", provider: "gcp" }
+      { id: "AWS S3 with SSE-KMS / SSE-C", name: "AWS S3 (SSE-KMS / SSE-C)", provider: "aws", rate: 0.023 },
+      { id: "Microsoft Azure Blob Storage", name: "Microsoft Azure Blob Storage", provider: "azure", rate: 0.018 },
+      { id: "Google Cloud Storage (GCS)", name: "Google Cloud Storage (GCS)", provider: "gcp", rate: 0.020 },
+      { id: "On-Premises Storage / BYOS", name: "On-Premises / BYOS (Splunk On-Prem, MinIO, SAN/NAS)", provider: "onprem", rate: 0.000 }
     ];
 
     const NDR_PLATFORMS = [
       { id: "Vectra AI", name: "Vectra AI", supportedClouds: ["AWS S3 with SSE-KMS / SSE-C", "Microsoft Azure Blob Storage"], url: "https://www.vectra.ai" },
-      { id: "Corelight", name: "Corelight", supportedClouds: ["AWS S3 with SSE-KMS / SSE-C", "Microsoft Azure Blob Storage", "Google Cloud Storage (GCS)"], url: "https://corelight.com" },
-      { id: "ExtraHop", name: "ExtraHop", supportedClouds: ["AWS S3 with SSE-KMS / SSE-C", "Microsoft Azure Blob Storage", "Google Cloud Storage (GCS)"], url: "https://extrahop.com" },
+      { id: "Corelight", name: "Corelight", supportedClouds: ["AWS S3 with SSE-KMS / SSE-C", "Microsoft Azure Blob Storage", "Google Cloud Storage (GCS)", "On-Premises Storage / BYOS"], url: "https://corelight.com" },
+      { id: "ExtraHop", name: "ExtraHop", supportedClouds: ["AWS S3 with SSE-KMS / SSE-C", "Microsoft Azure Blob Storage", "Google Cloud Storage (GCS)", "On-Premises Storage / BYOS"], url: "https://extrahop.com" },
       { id: "Darktrace", name: "Darktrace", supportedClouds: ["AWS S3 with SSE-KMS / SSE-C", "Microsoft Azure Blob Storage", "Google Cloud Storage (GCS)"], url: "https://darktrace.com" },
-      { id: "Gigamon", name: "Gigamon", supportedClouds: ["AWS S3 with SSE-KMS / SSE-C", "Microsoft Azure Blob Storage", "Google Cloud Storage (GCS)"], url: "https://www.gigamon.com" },
-      { id: "Splunk / SIEM", name: "Splunk / SIEM", supportedClouds: ["AWS S3 with SSE-KMS / SSE-C", "Microsoft Azure Blob Storage", "Google Cloud Storage (GCS)"], url: "https://www.splunk.com" },
-      { id: "Custom NDR / SIEM", name: "Custom NDR / SIEM", supportedClouds: ["AWS S3 with SSE-KMS / SSE-C", "Microsoft Azure Blob Storage", "Google Cloud Storage (GCS)"], url: "" }
+      { id: "Gigamon", name: "Gigamon", supportedClouds: ["AWS S3 with SSE-KMS / SSE-C", "Microsoft Azure Blob Storage", "Google Cloud Storage (GCS)", "On-Premises Storage / BYOS"], url: "https://www.gigamon.com" },
+      { id: "Splunk / SIEM", name: "Splunk / SIEM", supportedClouds: ["AWS S3 with SSE-KMS / SSE-C", "Microsoft Azure Blob Storage", "Google Cloud Storage (GCS)", "On-Premises Storage / BYOS"], url: "https://www.splunk.com" },
+      { id: "Custom NDR / SIEM", name: "Custom NDR / SIEM", supportedClouds: ["AWS S3 with SSE-KMS / SSE-C", "Microsoft Azure Blob Storage", "Google Cloud Storage (GCS)", "On-Premises Storage / BYOS"], url: "" }
     ];
 
     // Defined immutable architectural constants (8 GB/user/month base pool)
@@ -412,7 +415,7 @@
         id: "authUsage",
         label: "2. ZCC Auth Usage (GB/user/month or Maestro Total)",
         expected: "Monthly outbound network traffic generated strictly by authenticated Zscaler Client Connector (ZCC) endpoints. Sales Engineers can input either the per-user rate (GB/user/month) or the aggregate monthly tenant traffic from Maestro (Total GB or TB). The calculator automatically divides Maestro totals by licensed seats to establish the per-user baseline.",
-        source: "Maestro > Account Explorer > Traffic > ZIA Auth (or ZIA Web Insights > Bandwidth tab filtered by Authenticated Users).",
+        source: "Maestro > Account Explorer > Traffic > ZIA Auth. (Note: ZIA Analytics / Web Insights only reports aggregate datacenter/location traffic and cannot be used for ZCC auth sizing).",
         impact: "Establishes ZCC authenticated usage baseline before deducting the 8 GB included SLA quota."
       },
       streaming: {
@@ -1228,10 +1231,11 @@
           ? ((totalActualPcapGb > 0 ? totalActualPcapGb : (Math.min(safeGrossAuth, baseQuotaPerUser) * safeSeats)) / totalBasePoolGb) * 100 
           : 0;
 
-        // 8. Hot Storage Footprint & Cloud Cost
+        // 8. Hot Storage Footprint & Cloud Cost (Customer 3rd-Party Infrastructure TCO - Informational Only)
         const hotStorageGb = dailyPcapGb * safeRetention;
         const hotStorageTb = hotStorageGb / 1024;
-        const rate = (STORAGE_TARGETS.find(t => t.id === storageTargetId)?.rate || 0.023);
+        const matchedStorage = ALL_CLOUD_STORAGE.find(s => s.id === cloudStorageDest) || STORAGE_TARGETS.find(t => t.id === storageTargetId);
+        const rate = (matchedStorage !== undefined ? matchedStorage.rate : 0.023);
         const monthlyStorageCost = hotStorageGb * rate;
 
         return {
@@ -1261,7 +1265,7 @@
           hotStorageTb,
           monthlyStorageCost
         };
-      }, [userSeats, grossAuthGbPerUser, streamingBypassGbPerUser, topologyId, retentionDays, customPolicyScopePct, storageTargetId]);
+      }, [userSeats, grossAuthGbPerUser, streamingBypassGbPerUser, topologyId, retentionDays, customPolicyScopePct, storageTargetId, cloudStorageDest]);
 
       // Dual-Format Clipboard Brief (Plaintext + Rich-Text HTML)
       const handleCopyClipboard = () => {
@@ -1293,9 +1297,17 @@ Target NDR Platform:           ${ndrPlatform}
 • Basis:         Monthly Pooled GB Add-On
 • Justification: ${calcs.totalExtraGb > 0 ? `+${calcs.extraGbPerUser.toFixed(2)} GB/user/mo (+${formatNum(calcs.totalExtraGb)} GB/mo tenant) required for ${calcs.selectedTopology.shortName}` : '0 GB required (Covered by Base SLA or 100% PZEN)'}
 
-3. SCOPE NOTES
-• Sized strictly for authenticated ZCC traffic from managed endpoints.
-• Mandatory 1:1 seat match with licensed ZIA user count.`;
+3. CUSTOMER INFRASTRUCTURE & STORAGE ESTIMATE (INFORMATIONAL TCO)
+• Storage Destination:           ${cloudStorageDest}
+• Storage Retention Window:      ${calcs.safeRetention} days
+• Est. Hot Storage Footprint:    ${calcs.hotStorageTb.toFixed(2)} TB
+• Est. Monthly 3rd-Party Cost:   ${cloudStorageDest.includes("On-Premises") ? '$0.00 (On-Premises BYOS / Local SIEM Retention)' : `~$${calcs.monthlyStorageCost.toFixed(2)}/mo (Customer Cloud Infrastructure - Not Billed by Zscaler)`}
+
+4. SCOPE & TELEMETRY NOTES
+• Sized strictly for authenticated ZCC traffic sourced from Maestro (Account Explorer > Traffic > ZIA Auth).
+• ZIA Web Insights excluded as it measures datacenter/location traffic rather than authenticated user endpoints.
+• Mandatory 1:1 seat match with licensed ZIA user count.
+• Third-party storage costs are customer infrastructure estimates provided for TCO planning.`;
 
         const htmlSummary = `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f172a; max-width: 750px; line-height: 1.4; font-size: 12px;">
   <h2 style="color: #0073e6; margin-bottom: 2px; font-size: 15px; border-bottom: 2px solid #0073e6; padding-bottom: 4px;">
@@ -2479,19 +2491,26 @@ Target NDR Platform:           ${ndrPlatform}
                   </p>
                 </div>
 
-                {/* KPI Card 4: Cloud Bucket Footprint */}
+                {/* KPI Card 4: Customer Storage Bucket Footprint (Informational TCO) */}
                 <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Cloud Bucket ({calcs.safeRetention === 0 ? '0d Passthrough' : `${calcs.safeRetention}d`})
-                  </span>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Storage ({calcs.safeRetention === 0 ? '0d Buffer' : `${calcs.safeRetention}d`})
+                    </span>
+                    <span className="text-[10px] font-mono bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-semibold" title="Third-party cloud or on-prem storage estimate. Not a Zscaler charge.">
+                      Customer TCO (FYI)
+                    </span>
+                  </div>
                   <div className="mt-1 flex items-baseline gap-1.5">
                     <span className="text-2xl font-extrabold text-slate-900">{calcs.hotStorageTb.toFixed(2)}</span>
-                    <span className="text-sm font-semibold text-slate-600">TB Bucket</span>
+                    <span className="text-sm font-semibold text-slate-600">TB Ingest</span>
                   </div>
                   <p className="text-xs text-slate-500 mt-1">
-                    {calcs.safeRetention === 0 
-                      ? "Ephemeral Buffer ($0 Inactive Storage)" 
-                      : `Est. Bucket Cost: ~$${calcs.monthlyStorageCost.toFixed(2)}/mo`}
+                    {cloudStorageDest.includes("On-Premises") 
+                      ? "$0.00 Cloud Incurred (On-Premises BYOS)"
+                      : calcs.safeRetention === 0 
+                        ? "Ephemeral Buffer ($0 Inactive Storage)" 
+                        : `Est. 3rd-Party Bucket: ~$${calcs.monthlyStorageCost.toFixed(2)}/mo (Not Billed by Zscaler)`}
                   </p>
                 </div>
               </div>
