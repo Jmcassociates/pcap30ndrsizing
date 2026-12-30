@@ -19,7 +19,7 @@ This document clarifies the four-step calculation process, the mathematical rati
 
 Sizing applies exclusively to authenticated user traffic forwarded from managed endpoints running Zscaler Client Connector (ZCC).
 
-1. **Gross Authenticated Bandwidth**: Extracted from `Maestro -> Account Explorer -> Traffic -> ZIA Auth`. The monthly total is divided by active licensed seats to determine Gross Auth GB/user/month.
+1. **Gross Authenticated Bandwidth**: Extracted strictly from `Maestro -> Account Explorer -> Traffic -> ZIA Auth`. The monthly total is divided by active licensed seats to determine Gross Auth GB/user/month (or input directly via the Maestro Ingest Mode). *Note: ZIA Analytics / Web Insights cannot be used for ZCC auth traffic as it only measures location/datacenter aggregate traffic.*
 2. **Streaming Media Volume**: Extracted from `ZIA Web Insights -> Bandwidth` filtered by `Network Application Category = Streaming Media` over a 30-day window (standard baseline: 2 GB/user/month).
 3. **Unauthenticated / Tunnel Egress**: Unauthenticated traffic and raw GRE/IPsec tunnel flows are explicitly excluded from standard sizing. All unauthenticated capture opportunities must be routed to Product Management for scoping review.
 
@@ -106,7 +106,14 @@ $$\text{Total Extra SKU Qty} = \text{Extra GB/user/mo} \times \text{Licensed Use
 * Step 3 Extra GB/user/mo: $10 \times 0.00 = \mathbf{0\text{ GB/user/month}}$
 * Step 4 CPQ BOM:
   * `ZIA_TRAFFIC_CAPTURE_ADVANCE`: 5,000 seats
-  * `ZIA-TRAFFIC-CAP-EXTRAGB-PRE`: 0 GB ($0 Overage)
+  * `ZIA-TRAFFIC-CAP-EXTRAGB-PRE`: 0 GB
+
+---
+
+### 6. Customer Storage and On-Premises (BYOS) Retention Boundary
+
+* **Customer TCO Estimate Only:** All cloud object storage (AWS S3, Azure Blob, GCS) and on-premises retention costs (Splunk On-Prem, MinIO S3, SAN/NAS) represent third-party customer infrastructure expenses. They are calculated solely as an advisory courtesy for customer TCO forecasting and have zero impact on Zscaler commercial billing.
+* **On-Premises / BYOS Ingest:** When customers direct captured PCAPNG chunks into on-premises SIEM/NDR storage (e.g., Splunk on-prem or local storage arrays), cloud storage overhead is **$0.00 / month**. ($0 Overage)
 
 ---
 

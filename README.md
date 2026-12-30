@@ -1,11 +1,11 @@
-# Zscaler PCAP 3.0 (Traffic Capture for NDR) BOM & Storage Sizing Calculator v2.2
+# Zscaler PCAP 3.0 (Traffic Capture for NDR) BOM & Storage Sizing Calculator v2.3
 **Official Product Management & Sales Engineering Sizing Model**
 
 ---
 
 ## 1. Overview and Purpose
 
-The Zscaler PCAP 3.0 BOM & Storage Sizing Calculator v2.2 is a standalone, client-side architectural modeling tool designed for Federal and Enterprise Solutions Architects, SEs, Product Managers, and Account Executives. The application models network traffic capture volumes across ZIA Service Edges, applies official Product Management topology reduction factors, estimates customer cloud storage footprints, and generates exact BOM SKU quantities for CPQ and procurement pipelines.
+The Zscaler PCAP 3.0 BOM & Storage Sizing Calculator v2.3 is a standalone, client-side architectural modeling tool designed for Federal and Enterprise Solutions Architects, SEs, Product Managers, and Account Executives. The application models network traffic capture volumes across ZIA Service Edges, applies official Product Management topology reduction factors, estimates customer cloud storage footprints, and generates exact BOM SKU quantities for CPQ and procurement pipelines.
 
 The sizing engine incorporates the official PCAP 3.0 sizing formula defined by Product Management (Abhishek Gupta), sizing strictly against Authenticated ZCC traffic, deducting Streaming Media bypass, and applying customer deployment topology factors (Cloud DC Only 50%, Cloud DC + PZEN 30%, and Only PZEN 0%).
 
@@ -30,7 +30,8 @@ The calculation engine enforces immutable Zscaler Service Edge shared-memory cap
 
 To extract baseline discovery parameters from production tenant telemetry:
 
-1. **Authenticated Monthly Egress per User**: Navigate to `Maestro -> Account Explorer -> Traffic -> ZIA Auth`. Divide total monthly authenticated egress volume by active licensed user seats.
+1. **Authenticated Monthly Egress per User**: Navigate strictly to `Maestro -> Account Explorer -> Traffic -> ZIA Auth`. Divide total monthly authenticated egress volume by active licensed user seats (or use the Maestro Total Ingest toggle in the calculator).
+   *Critical SE Sourcing Rule: Do not use ZIA Analytics / Web Insights for ZCC authenticated user traffic. Web Insights reports aggregate datacenter and location egress only and cannot isolate individual ZCC authenticated user tokens.*
 2. **Streaming Media Bandwidth**: In `ZIA Web Insights -> Bandwidth`, filter by `Network Application Category = Streaming Media` over the prior 30 days to determine streaming GB/user/month (recommended baseline: 2 GB/user/month).
 3. **Unauthenticated / GRE Traffic Policy**: Do not size or quote PCAP 3.0 for unauthenticated traffic or raw GRE/IPsec tunnels. Route all unauthenticated capture requests directly to Product Management for architectural review.
 
@@ -73,14 +74,17 @@ In an entirely on-premises PZEN environment, packet capture execution occurs ent
 
 ---
 
-## 6. Official CPQ BOM
+## 6. Official CPQ BOM and Customer Infrastructure Boundaries
 
 | Part Number | Description | Required Quantity | Licensing Metric |
 | :--- | :--- | :--- | :--- |
 | `ZIA_TRAFFIC_CAPTURE_ADVANCE` | Zscaler Traffic Capture for NDR (PCAP 3.0) Base Tier | Total Licensed User Count | Per User / Month (Includes 8 GB Base SLA) |
 | `ZIA-TRAFFIC-CAP-EXTRAGB-PRE` | Extra Traffic Capture Storage & Ingestion | Extra GB/user/mo &times; Users | Per Extra GB / Month (Pooled Tenant Quota) |
 
-*Note: S3/Blob storage costs and NDR sensor licenses are customer/vendor-managed and vary by NDR provider (e.g., Corelight, Vectra AI, Darktrace, Gigamon).*
+### 6.1 Third-Party Storage and On-Premises (BYOS) Retention
+All storage retention metrics and dollar estimates rendered in the calculator represent **third-party customer infrastructure** (AWS S3, Azure Blob, Google Cloud Storage, or On-Premises Splunk/SAN/NAS).
+- **Zscaler Billing Boundary:** Zscaler quotes and bills strictly for the two software SKUs above. S3/Blob storage costs, network egress, and NDR sensor licenses are customer/vendor-managed and have zero bearing on Zscaler commercial invoicing.
+- **On-Premises / BYOS Retention:** When customers direct captured PCAPNG streams to on-premises SIEM/NDR instances (e.g., Splunk On-Prem, private MinIO, local SAN/NAS), cloud object storage costs drop to **$0.00 / month**. The customer incurs zero additional cloud storage fees.
 
 ---
 
@@ -111,16 +115,16 @@ cd pcap30ndrsizing
 ```
 
 ### 8.2 Execution Procedures
-Open `pcap30calc-v2-2.html` directly in any modern browser:
-- **macOS**: `open pcap30calc-v2-2.html`
-- **Linux**: `xdg-open pcap30calc-v2-2.html`
-- **Windows**: `start pcap30calc-v2-2.html`
+Open `pcap30calc-v2-3.html` directly in any modern browser:
+- **macOS**: `open pcap30calc-v2-3.html`
+- **Linux**: `xdg-open pcap30calc-v2-3.html`
+- **Windows**: `start pcap30calc-v2-3.html`
 
 Alternatively, serve over standard HTTP:
 ```bash
 python3 -m http.server 8080
 ```
-Navigate to `http://localhost:8080/pcap30calc-v2-2.html`.
+Navigate to `http://localhost:8080/pcap30calc-v2-3.html`.
 
 ---
 
@@ -128,11 +132,12 @@ Navigate to `http://localhost:8080/pcap30calc-v2-2.html`.
 
 | Version | Release Artifact | Key Architectural Updates |
 | :--- | :--- | :--- |
-| **v2.2 (Current)** | `pcap30calc-v2-2.html` | Added bidirectional Maestro monthly total ingest calculator with live GB/TB unit toggle; added ExtraHop NDR engine; integrated NDR-to-Cloud storage compatibility filtering (Vectra AI constrained to AWS/Azure); added Custom Policy Scope interactive formula guide and quick presets; purged redundant `index.html`. |
-| **v2.1 (Baseline)** | `pcap30calc-v2-1.html` | Implemented official Product Management 3-Topology sizing formula (Abhishek Gupta); authenticated ZCC baseline, 8 GB base SLA pooled quota, streaming deduction, and 64 MB flow cutoff reduction factors. |
+| **v2.3 (Current)** | `pcap30calc-v2-3.html` | Enforced Maestro-exclusive telemetry for ZCC authenticated usage (explicitly documenting that ZIA Web Insights measures location/datacenter traffic only); added On-Premises / BYOS storage retention model ($0.00 cloud storage cost for Splunk On-Prem, MinIO, SAN/NAS); added explicit Customer Infrastructure TCO boundary disclaimers across BOM and KPI cards. |
+| **v2.2** | `archive/pcap30calc-v2-2.html` | Added bidirectional Maestro monthly total ingest calculator with live GB/TB unit toggle; added ExtraHop NDR engine; integrated NDR-to-Cloud storage compatibility filtering (Vectra AI constrained to AWS/Azure); added Custom Policy Scope interactive formula guide and quick presets; purged redundant `index.html`. |
+| **v2.1** | `archive/pcap30calc-v2-1.html` | Implemented official Product Management 3-Topology sizing formula (Abhishek Gupta); authenticated ZCC baseline, 8 GB base SLA pooled quota, streaming deduction, and 64 MB flow cutoff reduction factors. |
 | **v2.0** | `pcap30calc-v2-0.html` | Initial field sizing prototype with dynamic retention storage modeling and CPQ BOM output. |
 
-*Note: Past releases are permanently archived in Git tags (`v2.1`, `v2.2`). To retrieve an exact historical release, use `git checkout tags/<version>` or download from the GitHub Releases/Tags view.*
+*Note: Past releases are permanently archived in the `/archive` folder and Git tags (`v2.1`, `v2.2`, `v2.3`). To retrieve an exact historical release, open the corresponding file from `/archive` or checkout from GitHub Releases/Tags view.*
 
 ---
 
