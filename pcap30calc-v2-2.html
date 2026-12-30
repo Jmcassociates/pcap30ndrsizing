@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
 <!--
-  Zscaler PCAP 3.0 (Traffic Capture for NDR) Sizing & BOM Calculator v2.1
+  Zscaler PCAP 3.0 (Traffic Capture for NDR) Sizing & BOM Calculator v2.2
   SE Field Guide & Sizing Edition (Auth Traffic, 8GB Base SLA, Streaming Bypass & 3-Topology Reductions).
   Author: James McCabe, Federal Solutions Architect, Zscaler Government Solutions (jmccabe@zscaler.com)
   
-  JMc - 2026-12-17 - Updated sizing engine to enforce Product Management (Abhishek Gupta) 3-topology formula:
+  JMc - 2026-12-30 - Bumping to v2.2 with bidirectional Maestro Total calculator (GB/TB), ExtraHop engine, and NDR storage matrix.
   1. Base Quota: 8 GB/user/month SLA included in Base SKU (ZIA_TRAFFIC_CAPTURE_ADVANCE).
   2. Telemetry Scope: Authenticated ZCC traffic only from Maestro (Account Explorer > Traffic > ZIA Auth).
   3. Streaming Protocols Bypass: Deducts Network Application Category = Streaming Media (e.g. 2 GB/user/month).
@@ -18,7 +18,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Zscaler PCAP 3.0 Sizing & BOM Calculator v2.1</title>
+  <title>Zscaler PCAP 3.0 Sizing & BOM Calculator v2.2</title>
   
   <!-- Tailwind CSS CDN configured for enterprise corporate palette -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -1758,7 +1758,7 @@ Target NDR Platform:           ${ndrPlatform}
                       <div className="flex items-center space-x-2">
                         <span className="text-base font-bold text-slate-900 tracking-tight">PCAP 3.0 Sizing Calculator</span>
                         <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
-                          v2.1 Field Edition
+                          v2.2 Field Edition
                         </span>
                       </div>
                     </div>
